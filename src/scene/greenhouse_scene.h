@@ -1814,8 +1814,8 @@ inline HittableList make_greenhouse_scene() {
     auto floor_texture = std::make_shared<PerlinNoiseTexture>(
         Vec3(0.155, 0.15, 0.135),
         Vec3(0.295, 0.285, 0.255),
-        5.5,
-        6,
+        3.0,
+        2,
         417
     );
 
@@ -1842,8 +1842,11 @@ inline HittableList make_greenhouse_scene() {
 
     // Shared stone height map: the kerb stone uses a coarser tile,
     // the walkway flags a finer one.
+    // Soft multi-scale stone height map: a blurred tileable noise
+    // whose texels stay below shading frequency, so the bump reads
+    // as smooth undulation instead of a dotted grid.
     auto stone_bump_image = std::make_shared<ImageTexture>(
-        "assets/textures/stone_bump.ppm",
+        "assets/textures/stone_bump_soft.ppm",
         true,
         false,
         TextureAddressMode::Repeat
@@ -1851,16 +1854,16 @@ inline HittableList make_greenhouse_scene() {
 
     auto stone_bump_texture = std::make_shared<TextureTransform>(
         stone_bump_image,
-        6.0,
-        6.0,
+        2.0,
+        2.0,
         0.0,
         0.0
     );
 
     auto slab_bump_texture = std::make_shared<TextureTransform>(
         stone_bump_image,
-        5.5,
-        5.5,
+        1.5,
+        1.5,
         0.0,
         0.0
     );
@@ -1886,7 +1889,7 @@ inline HittableList make_greenhouse_scene() {
     };
 
     const std::array<double, 4> granite_scale = {
-        8.0, 6.5, 10.5, 7.5
+        5.5, 4.5, 6.5, 5.0
     };
 
     const std::array<Vec3, 3> granite_tints = {
@@ -1904,7 +1907,7 @@ inline HittableList make_greenhouse_scene() {
                     granite_lo[variant],
                     granite_hi[variant],
                     granite_scale[variant],
-                    5,
+                    2,
                     2026 + variant
                 )
             );
@@ -1916,7 +1919,7 @@ inline HittableList make_greenhouse_scene() {
                         granite_tints[tint]
                     ),
                     slab_bump_texture,
-                    3.2
+                    0.5
                 )
             );
         }
@@ -1931,7 +1934,7 @@ inline HittableList make_greenhouse_scene() {
         std::make_shared<PrincipledBSDF>(
             Vec3(0.36, 0.31, 0.23), 0.0, 0.72),
         stone_bump_texture,
-        0.9
+        0.3
     );
 
     auto iron = std::make_shared<PrincipledBSDF>(
@@ -2305,6 +2308,7 @@ inline HittableList make_greenhouse_scene() {
     }
 
     // Fine transverse glazing caps create smaller roof-light modules.
+
     for (int i = 0; i <= 13; ++i) {
         const double z = 3.82 - 1.164 * i;
 
@@ -2322,6 +2326,7 @@ inline HittableList make_greenhouse_scene() {
             iron
         ));
     }
+
 
     // Gable glass fills the triangular wall-to-roof gap at the
     // front and rear ends of the house.
@@ -2689,8 +2694,8 @@ inline HittableList make_greenhouse_scene() {
     auto bench_wood_texture = std::make_shared<PerlinNoiseTexture>(
         Vec3(0.26, 0.165, 0.09),
         Vec3(0.42, 0.30, 0.18),
-        8.5,
-        4,
+        6.0,
+        2,
         517
     );
 
@@ -2880,8 +2885,8 @@ inline HittableList make_greenhouse_scene() {
     auto bed_soil_texture = std::make_shared<PerlinNoiseTexture>(
         Vec3(0.075, 0.052, 0.034),
         Vec3(0.185, 0.13, 0.085),
-        7.0,
-        5,
+        5.0,
+        2,
         731
     );
 
@@ -2892,8 +2897,8 @@ inline HittableList make_greenhouse_scene() {
             false,
             TextureAddressMode::Repeat
         ),
-        3.0,
-        3.0,
+        1.0,
+        1.0,
         0.0,
         0.0
     );
@@ -2901,7 +2906,7 @@ inline HittableList make_greenhouse_scene() {
     auto bed_soil = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(bed_soil_texture),
         soil_bump_texture,
-        1.4
+        0.8
     );
 
     const auto add_bed_segment = [&](
@@ -3025,8 +3030,8 @@ inline HittableList make_greenhouse_scene() {
         std::make_shared<PerlinNoiseTexture>(
             Vec3(0.030, 0.028, 0.024),
             Vec3(0.135, 0.120, 0.095),
-            12.0,
-            5,
+            4.0,
+            2,
             4171
         )
     );

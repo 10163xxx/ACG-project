@@ -53,9 +53,10 @@ inline RenderSetup make_render_setup(const SceneRequest& request) {
         s.point_lights.clear();
         // A high warm sun acts as the directional key light; its
         // shadow rays rake through the roof glazing and cast the
-        // frame pattern onto the floor. Strong enough to give the
-        // dappled light/shadow contrast real photographs have.
-        // A lower sun rakes long shadows through the side glazing.
+        // frame pattern onto the floor. A point keeps the shadow
+        // rays deterministic: an area sun's stochastic Fresnel
+        // passage through the glazing turns every surface into
+        // speckle, which no sample budget can wash out.
         s.point_lights.emplace_back(
             Vec3(17.0, 15.0, 19.0),
             Vec3(9800.0, 9200.0, 8000.0)

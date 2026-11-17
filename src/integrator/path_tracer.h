@@ -240,7 +240,16 @@ public:
                         environment
                     );
 
-            radiance = radiance + throughput * direct_lighting;
+            Vec3 direct_contribution =
+                throughput * direct_lighting;
+
+            // Point-light NEE on glossy lobes has no MIS counterpart
+            // to balance its variance, so its rare near-peak samples
+            // are the main firefly source on foliage; cap them at
+            // every depth.
+            direct_contribution = clamp_firefly(direct_contribution);
+
+            radiance = radiance + direct_contribution;
 
             Vec3 attenuation;
             Ray scattered;

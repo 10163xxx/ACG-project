@@ -19,7 +19,7 @@
 class DirectLighting {
 public:
     static constexpr int AREA_LIGHT_SAMPLES = 4;
-    static constexpr int ENVIRONMENT_LIGHT_SAMPLES = 4;
+    static constexpr int ENVIRONMENT_LIGHT_SAMPLES = 16;
     static constexpr int VOLUME_LIGHT_SAMPLES = 1;
     static constexpr int BSDF_SAMPLES = 1;
 

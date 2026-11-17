@@ -12,6 +12,7 @@ The project focuses on physically based light transport, material evaluation, te
 - CPU-based path tracing for static image rendering
 - Iterative path tracing with configurable maximum path depth
 - Monte Carlo sampling for anti-aliasing and light transport
+- Firefly clamp on indirect environment and emission contributions
 - Direct lighting and multiple importance sampling (MIS)
 - Gamma correction and PPM image output
 - Automated PPM-to-JPG conversion
