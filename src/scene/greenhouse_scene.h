@@ -3405,9 +3405,11 @@ inline HittableList make_greenhouse_scene() {
     // surface reads from the entrance view.
     constexpr double POND_SCALE = 1.08;
 
+    // Sixteen lobes with strong radius variation: the basin reads
+    // as an irregular dug lake rather than a stamped circle.
     const std::vector<double> pond_base_radii = {
-        0.88, 0.95, 1.05, 0.82, 0.95, 1.05,
-        1.30, 1.20, 1.15, 1.10, 1.02, 0.92
+        0.85, 1.12, 0.90, 0.70, 0.95, 1.20, 1.40, 1.24,
+        1.05, 0.80, 0.95, 1.22, 1.05, 0.82, 0.95, 0.85
     };
 
     std::vector<double> pond_radii;
@@ -3493,10 +3495,27 @@ inline HittableList make_greenhouse_scene() {
         );
     };
 
-    add_pond_rock("rock_moss_set_01_rock02", -2.62, -0.44, 0.30, 0.015);
+    // Boulder island: the imported lichen boulder stands in the
+    // pond itself, half submerged, with smaller wet rocks around it.
+    TriangleMesh pond_boulder = greenhouse_load_plant_obj(
+        "assets/boulder_01_2k.blend/boulder_01_2k.obj",
+        pond_rock_fallback,
+        0.0,
+        Vec3(-2.62, 0.01, -0.40),
+        { "boulder_01_LOD0" },
+        0.85
+    );
+
+    world.add(
+        std::make_shared<TriangleMesh>(
+            std::move(pond_boulder)
+        )
+    );
+
+    add_pond_rock("rock_moss_set_01_rock02", -1.35, -0.30, 0.24, 0.020);
     add_pond_rock("rock_moss_set_01_rock04", -1.52, -0.12, 0.22, 0.020);
     add_pond_rock("rock_moss_set_01_rock03", -2.24, 0.38, 0.17, 0.025);
-    add_pond_rock("rock_moss_set_01_rock05", -2.86, 0.18, 0.24, 0.020);
+    add_pond_rock("rock_moss_set_01_rock05", -3.15, 0.42, 0.20, 0.020);
     add_pond_rock("rock_moss_set_01_rock06", -1.92, -0.62, 0.15, 0.030);
     add_pond_rock("rock_moss_set_01_rock01", -2.42, -0.10, 0.13, 0.030);
 
@@ -3532,18 +3551,18 @@ inline HittableList make_greenhouse_scene() {
     add_lily_pad(-1.80, -0.28, 0.19);
     add_lily_pad(-1.58, 0.22, 0.10);
     add_lily_pad(-2.10, -0.22, 0.17);
-    add_lily_pad(-2.52, -0.32, 0.09);
+    add_lily_pad(-1.72, -0.42, 0.09);
     add_lily_pad(-1.88, 0.32, 0.12);
-    add_lily_pad(-2.30, -0.65, 0.12);
+    add_lily_pad(-1.95, -0.75, 0.12);
     add_lily_pad(-1.45, -0.15, 0.085);
-    add_lily_pad(-2.75, 0.05, 0.13);
+    add_lily_pad(-2.95, 0.35, 0.13);
     add_lily_pad(-2.20, 0.55, 0.07);
     add_lily_pad(-1.70, -0.60, 0.075);
 
     // Rockery: large mossy boulders massed behind the far rim of
     // the pond, framed by the water from the entrance view.
     add_rock("rock_moss_set_01_rock03", -2.85, -2.15, 1.10, 0.005);
-    add_rock("rock_moss_set_01_rock01", -2.20, -2.45, 0.85, 0.005);
+    add_rock("rock_moss_set_01_rock01", -2.55, -1.45, 0.85, 0.005);
     add_rock("rock_moss_set_01_rock05", -3.45, -2.00, 0.60, 0.005);
     add_rock("rock_moss_set_01_rock06", -3.15, -1.70, 0.45, 0.005);
 
@@ -3719,7 +3738,7 @@ inline HittableList make_greenhouse_scene() {
                 const double pond_dz = pz;
 
                 if (pond_dx * pond_dx
-                        + pond_dz * pond_dz < 2.80) {
+                        + pond_dz * pond_dz < 3.45) {
                     continue;
                 }
 
@@ -4066,63 +4085,38 @@ inline HittableList make_greenhouse_scene() {
         stone
     );
 
-    // Stacked-stone sculpture on its own column at the inner edge
-    // of the right bed, framed by the walkway: an octagonal stone
-    // pedestal carrying four irregular discs balanced on top of
-    // each other, finished with a polished sphere finial.
+    // The imported gothic statue on a wide stone pedestal at the
+    // inner edge of the right bed, framed by the walkway: the
+    // sculptural centrepiece of the mid ground.
     greenhouse_add_octagon_prism(
         world,
         1.42,
         0.012,
         1.15,
         -0.70,
-        0.190,
+        0.300,
         stone
     );
 
-    const auto add_cairn_disc = [&](
-        double disc_x,
-        double disc_z,
-        double bottom_y,
-        double height,
-        double radius,
-        int seed
-    ) {
-        std::vector<double> disc_radii;
+    auto statue_fallback = std::make_shared<PrincipledBSDF>(
+        Vec3(0.52, 0.50, 0.46),
+        0.0,
+        0.42
+    );
 
-        for (int side = 0; side < 10; ++side) {
-            const double value = std::sin(
-                seed * 12.9898 + side * 37.719
-            ) * 43758.5453;
+    TriangleMesh gothic_statue = greenhouse_load_plant_obj(
+        "assets/gothic_statue_2k.blend/gothic_statue_2k.obj",
+        statue_fallback,
+        0.70,
+        Vec3(1.42, 1.13, -0.70),
+        { "gothic_statue" }
+    );
 
-            const double fraction = value - std::floor(value);
-
-            disc_radii.push_back(
-                radius * (0.88 + 0.24 * fraction)
-            );
-        }
-
-        greenhouse_add_polygon_prism(
-            world,
-            disc_x,
-            disc_z,
-            bottom_y,
-            bottom_y + height,
-            disc_radii,
-            stone
-        );
-    };
-
-    add_cairn_disc(1.42, -0.70, 1.150, 0.080, 0.260, 57);
-    add_cairn_disc(1.42, -0.70, 1.230, 0.100, 0.190, 61);
-    add_cairn_disc(1.435, -0.685, 1.330, 0.090, 0.150, 67);
-    add_cairn_disc(1.410, -0.695, 1.420, 0.080, 0.115, 71);
-
-    world.add(std::make_shared<Sphere>(
-        Vec3(1.42, 1.565, -0.69),
-        0.095,
-        stone
-    ));
+    world.add(
+        std::make_shared<TriangleMesh>(
+            std::move(gothic_statue)
+        )
+    );
 
     // Large soft fill light, facing downward.
     // The panel stays inside the roof envelope: its outer corners

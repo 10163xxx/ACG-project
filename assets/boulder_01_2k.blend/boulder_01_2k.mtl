@@ -1,0 +1,13 @@
+# Converted for ACG Path Tracer.
+# Original asset: Poly Haven - boulder_01
+# License: CC0 1.0
+
+newmtl boulder_01
+Ns 45.000000
+Ka 1.000000 1.000000 1.000000
+Kd 0.68 0.68 0.71
+Ks 0.040000 0.040000 0.040000
+Ni 1.450000
+d 1.000000
+illum 2
+map_Kd textures/boulder_01_diffuse.ppm

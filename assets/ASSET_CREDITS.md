@@ -165,3 +165,19 @@ For every new external asset, record:
 - Local path: assets/environments/mossy_forest_2k.hdr
 - Format: Radiance HDR, equirectangular environment map
 - Modifications: none; kept as an alternative environment.
+
+### Gothic Statue
+- Source: https://polyhaven.com/a/gothic_statue
+- Author: Rico Cilliers
+- License: CC0 1.0 Universal
+- Local path: assets/gothic_statue_2k.blend/
+- Original files: Blender project with PBR textures
+- Modifications: Mesh objects exported to OBJ with headless Blender (LOD0); diffuse texture converted to P6 PPM for the renderer; MTL rewritten for the renderer; roughness and normal maps are not currently used. Placed on a stone pedestal in the greenhouse scene. The Blender project itself is kept locally and not committed.
+
+### Boulder 01
+- Source: https://polyhaven.com/a/boulder_01
+- Author: Rico Cilliers
+- License: CC0 1.0 Universal
+- Local path: assets/boulder_01_2k.blend/
+- Original files: Blender project with PBR textures
+- Modifications: Mesh objects exported to OBJ with headless Blender (LOD0); diffuse texture converted to P6 PPM for the renderer; MTL rewritten for the renderer; roughness and normal maps are not currently used. Placed half submerged in the greenhouse pond. The Blender project itself is kept locally and not committed.
