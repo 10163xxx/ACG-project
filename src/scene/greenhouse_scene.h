@@ -1929,7 +1929,7 @@ inline HittableList make_greenhouse_scene() {
 
     auto stone_joint_material =
         std::make_shared<Lambertian>(
-            Vec3(0.062, 0.052, 0.038)
+            Vec3(0.105, 0.095, 0.082)
         );
 
     auto stone = std::make_shared<BumpMappedMaterial>(
@@ -3681,13 +3681,13 @@ inline HittableList make_greenhouse_scene() {
 
             greenhouse_add_leaf(
                 world,
-                Vec3(x, 0.10, z),
+                Vec3(x, 0.105, z),
                 Vec3(
-                    0.055 * std::cos(angle),
-                    0.13 + 0.04 * fraction,
-                    0.055 * std::sin(angle)
+                    0.060 * std::cos(angle),
+                    0.15 + 0.04 * fraction,
+                    0.060 * std::sin(angle)
                 ),
-                0.034,
+                0.042,
                 -0.025,
                 petal_material,
                 false
@@ -3703,6 +3703,7 @@ inline HittableList make_greenhouse_scene() {
 
     add_lily_flower(-1.80, -0.28, 71);
     add_lily_flower(-2.20, 0.55, 83);
+    add_lily_flower(-1.58, 0.22, 97);
 
     // Rockery: large mossy boulders massed behind the far rim of
     // the pond, framed by the water from the entrance view.
@@ -4146,6 +4147,62 @@ inline HittableList make_greenhouse_scene() {
         basin_floor
     );
 
+    // Fallen leaves scattered along the near walkway: warm accents
+    // that break up the stone expanse under the frame shadows.
+    auto litter_base = std::make_shared<PerlinNoiseTexture>(
+        Vec3(0.42, 0.28, 0.10),
+        Vec3(0.58, 0.44, 0.18),
+        6.0,
+        2,
+        5527
+    );
+
+    const auto add_fallen_leaf = [&](double x, double z, double size,
+                                     double angle, int tint) {
+        auto litter = std::make_shared<TintedMaterial>(
+            std::make_shared<Lambertian>(litter_base),
+            (tint == 0) ? Vec3(1.0, 1.0, 1.0)
+                : (tint == 1) ? Vec3(0.72, 0.62, 0.42)
+                              : Vec3(0.52, 0.56, 0.36)
+        );
+
+        greenhouse_add_leaf(
+            world,
+            Vec3(x, 0.112 + 0.004 * std::sin(x * 91.0 + z),
+                 z),
+            Vec3(
+                size * std::cos(angle),
+                0.014,
+                size * std::sin(angle)
+            ),
+            0.045 + 0.02 * std::abs(std::sin(x * 17.0 + z)),
+            -0.03,
+            litter,
+            false
+        );
+    };
+
+    for (int i = 0; i < 20; ++i) {
+        const double pick = std::sin(i * 12.9898 + 7.7)
+            * 43758.5453;
+
+        const double fraction = pick - std::floor(pick);
+
+        const double leaf_x =
+            -0.60 + 1.20 * std::abs(std::sin(i * 78.233 + 1.3));
+
+        const double leaf_z =
+            3.10 - 4.60 * fraction;
+
+        add_fallen_leaf(
+            leaf_x,
+            leaf_z,
+            0.07 + 0.05 * fraction,
+            6.28318530717958647692 * fraction,
+            i % 3
+        );
+    }
+
     // Island trees outside the glazing give the background a real
     // forest canopy instead of open lawn.
     const auto add_exterior_tree = [&](double x, double z, double height) {
@@ -4258,6 +4315,22 @@ inline HittableList make_greenhouse_scene() {
     // The statue uses the imported normal map for surface detail:
     // the flat OBJ variant drops the MTL so every face shares the
     // normal-mapped stone material below.
+    auto pedestal_cap = std::make_shared<PrincipledBSDF>(
+        Vec3(0.30, 0.19, 0.11),
+        1.0,
+        0.45
+    );
+
+    greenhouse_add_octagon_prism(
+        world,
+        1.50,
+        1.15,
+        1.185,
+        -0.70,
+        0.400,
+        pedestal_cap
+    );
+
     auto statue_diffuse = std::make_shared<ImageTexture>(
         "assets/gothic_statue_2k.blend/textures/gothic_statue_diffuse.ppm",
         true,
@@ -4272,17 +4345,24 @@ inline HittableList make_greenhouse_scene() {
         TextureAddressMode::Repeat
     );
 
+    // Polished bronze with the imported normal map: the dark metal
+    // separates the figure sharply from its pale stone pedestal and
+    // reads against the bright glazing behind it.
     auto statue_material = std::make_shared<NormalMappedMaterial>(
-        std::make_shared<Lambertian>(statue_diffuse),
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.44, 0.28, 0.15),
+            1.0,
+            0.38
+        ),
         statue_normal,
-        1.0
+        0.85
     );
 
     TriangleMesh gothic_statue = greenhouse_load_plant_obj(
         "assets/gothic_statue_2k.blend/gothic_statue_2k_flat.obj",
         statue_material,
         0.95,
-        Vec3(1.50, 1.13, -0.70),
+        Vec3(1.50, 1.165, -0.70),
         { "gothic_statue" }
     );
 
