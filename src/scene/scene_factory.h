@@ -65,8 +65,8 @@ inline RenderSetup make_render_setup(const SceneRequest& request) {
         // the highlights. A slight aperture gives photographic DOF
         // with the foreground pond kept near the focal plane.
         s.environment_intensity = 0.68;
-        aperture = 0.035;
-        focus = 6.0;
+        aperture = 0.018;
+        focus = 5.2;
     } else {
         switch (request.test) {
         case TestKind::Mipmap:

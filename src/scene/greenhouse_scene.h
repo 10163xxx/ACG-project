@@ -18,6 +18,8 @@
 #include "materials/lambertian.h"
 #include "materials/principled.h"
 #include "materials/bump_mapped_material.h"
+#include "materials/image_texture.h"
+#include "materials/normal_mapped_lambertian.h"
 #include "materials/procedural_texture.h"
 #include "materials/rippled_water_material.h"
 #include "materials/texture_transform.h"
@@ -1919,7 +1921,7 @@ inline HittableList make_greenhouse_scene() {
                         granite_tints[tint]
                     ),
                     slab_bump_texture,
-                    0.5
+                    0.65
                 )
             );
         }
@@ -2997,7 +2999,7 @@ inline HittableList make_greenhouse_scene() {
     // reflections and absorption all behave like real water.
     auto water_surface = std::make_shared<Dielectric>(
         1.33,
-        Vec3(0.90, 0.97, 0.93),
+        Vec3(0.86, 0.95, 0.91),
         Vec3(0.9, 0.25, 0.15)
     );
 
@@ -3403,7 +3405,7 @@ inline HittableList make_greenhouse_scene() {
     // left bed, ringed with stone and dotted with lily pads. The
     // basin sits slightly back from the walkway so the whole water
     // surface reads from the entrance view.
-    constexpr double POND_SCALE = 1.08;
+    constexpr double POND_SCALE = 1.18;
 
     // Sixteen lobes with strong radius variation: the basin reads
     // as an irregular dug lake rather than a stamped circle.
@@ -3419,7 +3421,7 @@ inline HittableList make_greenhouse_scene() {
         pond_radii.push_back(radius * POND_SCALE);
     }
 
-    const double pond_center_x = -2.05;
+    const double pond_center_x = -2.10;
     const double pond_center_z = 0.00;
 
     const auto pond_offset = [&pond_radii](double delta) {
@@ -3433,16 +3435,63 @@ inline HittableList make_greenhouse_scene() {
         return result;
     };
 
-    greenhouse_add_polygon_ring(
-        world,
-        pond_center_x,
-        pond_center_z,
-        0.0,
-        0.095,
-        pond_offset(0.01 * POND_SCALE),
-        pond_offset(0.20 * POND_SCALE),
-        stone
-    );
+    // Individual kerb stones set around the waterline instead of a
+    // continuous band: size and spacing jitter makes the rim read
+    // as pieced stone edging.
+    const int kerb_count = 42;
+
+    const auto pond_radius_at = [&](double angle) {
+        const double two_pi = 6.28318530717958647692;
+
+        const double a = angle
+            - std::floor(angle / two_pi) * two_pi;
+
+        const double step = two_pi
+            / static_cast<double>(pond_radii.size());
+
+        const int k = static_cast<int>(a / step)
+            % static_cast<int>(pond_radii.size());
+
+        const double t = (a - static_cast<double>(k) * step)
+            / step;
+
+        return pond_radii[k] * (1.0 - t)
+            + pond_radii[(k + 1) % pond_radii.size()] * t;
+    };
+
+    for (int i = 0; i < kerb_count; ++i) {
+        const double jitter_value = std::sin(
+            (i + 7) * 12.9898 + 3.3
+        ) * 43758.5453;
+
+        const double fraction =
+            jitter_value - std::floor(jitter_value);
+
+        const double angle =
+            6.28318530717958647692
+            * (static_cast<double>(i) + (fraction - 0.5) * 0.6)
+            / static_cast<double>(kerb_count);
+
+        const double ring_radius =
+            pond_radius_at(angle)
+            + (0.05 + 0.09 * fraction);
+
+        const double stone_radius =
+            0.095 + 0.07 * fraction;
+
+        const double stone_height =
+            0.075 + 0.025 * fraction;
+
+        greenhouse_add_octagon_prism(
+            world,
+            pond_center_x + std::cos(angle) * ring_radius,
+            -0.020,
+            stone_height,
+            pond_center_z + std::sin(angle) * ring_radius,
+            stone_radius,
+            stone
+        );
+    }
 
     greenhouse_add_polygon_disc(
         world,
@@ -3501,9 +3550,9 @@ inline HittableList make_greenhouse_scene() {
         "assets/boulder_01_2k.blend/boulder_01_2k.obj",
         pond_rock_fallback,
         0.0,
-        Vec3(-2.62, 0.01, -0.40),
+        Vec3(-2.95, 0.00, -0.40),
         { "boulder_01_LOD0" },
-        0.85
+        0.75
     );
 
     world.add(
@@ -3559,12 +3608,108 @@ inline HittableList make_greenhouse_scene() {
     add_lily_pad(-2.20, 0.55, 0.07);
     add_lily_pad(-1.70, -0.60, 0.075);
 
+    // Emergent reeds at the rim: tall thin blades rising from the
+    // shallow margins sell the "dug lake" look.
+    auto reed_material = std::make_shared<PrincipledBSDF>(
+        Vec3(0.16, 0.34, 0.10),
+        0.0,
+        0.55
+    );
+
+    const auto add_reed_clump = [&](double x, double z, int seed) {
+        for (int i = 0; i < 9; ++i) {
+            const double value = std::sin(
+                seed * 12.9898 + i * 37.719
+            ) * 43758.5453;
+
+            const double fraction = value - std::floor(value);
+
+            const double angle =
+                6.28318530717958647692 * static_cast<double>(i) / 9.0
+                + 0.8 * fraction;
+
+            const double spread = 0.05 + 0.09 * fraction;
+
+            const double height = 0.52 + 0.36 * fraction;
+
+            greenhouse_add_leaf(
+                world,
+                Vec3(x + 0.06 * std::cos(angle), 0.02,
+                     z + 0.06 * std::sin(angle)),
+                Vec3(
+                    spread * std::cos(angle),
+                    height,
+                    spread * std::sin(angle)
+                ),
+                0.032 + 0.012 * fraction,
+                -0.05,
+                (i % 3 == 0) ? vine_a : reed_material,
+                false
+            );
+        }
+    };
+
+    add_reed_clump(-1.85, -1.30, 21);
+    add_reed_clump(-3.28, -0.72, 33);
+    add_reed_clump(-2.98, 1.05, 45);
+
+    // Two lotus flowers: small rosettes of pale petals with a warm
+    // centre, standing on the largest pads.
+    auto petal_material = std::make_shared<PrincipledBSDF>(
+        Vec3(0.87, 0.80, 0.88),
+        0.0,
+        0.50
+    );
+
+    auto flower_core = std::make_shared<PrincipledBSDF>(
+        Vec3(0.85, 0.62, 0.18),
+        0.0,
+        0.55
+    );
+
+    const auto add_lily_flower = [&](double x, double z, int seed) {
+        for (int i = 0; i < 8; ++i) {
+            const double value = std::sin(
+                seed * 12.9898 + i * 37.719
+            ) * 43758.5453;
+
+            const double fraction = value - std::floor(value);
+
+            const double angle =
+                6.28318530717958647692
+                * (static_cast<double>(i) + 0.4 * fraction) / 8.0;
+
+            greenhouse_add_leaf(
+                world,
+                Vec3(x, 0.10, z),
+                Vec3(
+                    0.055 * std::cos(angle),
+                    0.13 + 0.04 * fraction,
+                    0.055 * std::sin(angle)
+                ),
+                0.034,
+                -0.025,
+                petal_material,
+                false
+            );
+        }
+
+        world.add(std::make_shared<Sphere>(
+            Vec3(x, 0.14, z),
+            0.022,
+            flower_core
+        ));
+    };
+
+    add_lily_flower(-1.80, -0.28, 71);
+    add_lily_flower(-2.20, 0.55, 83);
+
     // Rockery: large mossy boulders massed behind the far rim of
     // the pond, framed by the water from the entrance view.
-    add_rock("rock_moss_set_01_rock03", -2.85, -2.15, 1.10, 0.005);
-    add_rock("rock_moss_set_01_rock01", -2.55, -1.45, 0.85, 0.005);
-    add_rock("rock_moss_set_01_rock05", -3.45, -2.00, 0.60, 0.005);
-    add_rock("rock_moss_set_01_rock06", -3.15, -1.70, 0.45, 0.005);
+    add_rock("rock_moss_set_01_rock03", -2.85, -2.15, 1.10, 0.0);
+    add_rock("rock_moss_set_01_rock01", -1.60, -1.35, 0.85, 0.0);
+    add_rock("rock_moss_set_01_rock05", -3.45, -2.00, 0.60, 0.0);
+    add_rock("rock_moss_set_01_rock06", -3.15, -1.70, 0.45, 0.0);
 
     add_moss("moss_01_c_LOD0", -2.80, 0.42, -2.10, 0.09);
     add_moss("moss_01_f_LOD0", -2.25, 0.30, -2.42, 0.08);
@@ -3734,11 +3879,11 @@ inline HittableList make_greenhouse_scene() {
                     z + (pick_b - 0.5) * 0.30;
 
                 // Keep-out: pond and its stone kerb.
-                const double pond_dx = px + 2.05;
+                const double pond_dx = px + 2.10;
                 const double pond_dz = pz;
 
                 if (pond_dx * pond_dx
-                        + pond_dz * pond_dz < 3.45) {
+                        + pond_dz * pond_dz < 4.15) {
                     continue;
                 }
 
@@ -3989,6 +4134,18 @@ inline HittableList make_greenhouse_scene() {
     add_moss("moss_01_c_LOD0", 1.05, 0.02, 2.45, 0.085);
     add_moss("moss_01_d_LOD0", 3.25, 0.02, 2.75, 0.08);
 
+    // The round stone cistern with still water, set beside the
+    // pachira at the rear display corner (the moss cluster around
+    // it was placed with this feature in mind).
+    greenhouse_add_cistern(
+        world,
+        -0.50,
+        -5.50,
+        stone,
+        water_surface,
+        basin_floor
+    );
+
     // Island trees outside the glazing give the background a real
     // forest canopy instead of open lawn.
     const auto add_exterior_tree = [&](double x, double z, double height) {
@@ -4090,25 +4247,42 @@ inline HittableList make_greenhouse_scene() {
     // sculptural centrepiece of the mid ground.
     greenhouse_add_octagon_prism(
         world,
-        1.42,
+        1.50,
         0.012,
         1.15,
         -0.70,
-        0.300,
+        0.380,
         stone
     );
 
-    auto statue_fallback = std::make_shared<PrincipledBSDF>(
-        Vec3(0.52, 0.50, 0.46),
-        0.0,
-        0.42
+    // The statue uses the imported normal map for surface detail:
+    // the flat OBJ variant drops the MTL so every face shares the
+    // normal-mapped stone material below.
+    auto statue_diffuse = std::make_shared<ImageTexture>(
+        "assets/gothic_statue_2k.blend/textures/gothic_statue_diffuse.ppm",
+        true,
+        false,
+        TextureAddressMode::Repeat
+    );
+
+    auto statue_normal = std::make_shared<ImageTexture>(
+        "assets/gothic_statue_2k.blend/textures/gothic_statue_normal.ppm",
+        true,
+        false,
+        TextureAddressMode::Repeat
+    );
+
+    auto statue_material = std::make_shared<NormalMappedMaterial>(
+        std::make_shared<Lambertian>(statue_diffuse),
+        statue_normal,
+        1.0
     );
 
     TriangleMesh gothic_statue = greenhouse_load_plant_obj(
-        "assets/gothic_statue_2k.blend/gothic_statue_2k.obj",
-        statue_fallback,
-        0.70,
-        Vec3(1.42, 1.13, -0.70),
+        "assets/gothic_statue_2k.blend/gothic_statue_2k_flat.obj",
+        statue_material,
+        0.95,
+        Vec3(1.50, 1.13, -0.70),
         { "gothic_statue" }
     );
 
