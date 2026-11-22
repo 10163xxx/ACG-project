@@ -2353,6 +2353,52 @@ inline HittableList make_greenhouse_scene() {
     add_gable_triangle(3.82);
     add_gable_triangle(-11.32);
 
+    // Knee walls close the 0.72 m slot under the perimeter glazing:
+    // without them the house reads as floating glass and low sun
+    // leaks under every wall.
+    greenhouse_box(
+        world,
+        Vec3(-4.40, 0.0, -11.40),
+        Vec3(-4.30, 0.76, 3.90),
+        stone
+    );
+
+    greenhouse_box(
+        world,
+        Vec3(4.30, 0.0, -11.40),
+        Vec3(4.40, 0.76, 3.90),
+        stone
+    );
+
+    greenhouse_box(
+        world,
+        Vec3(-4.40, 0.0, -11.40),
+        Vec3(4.40, 0.76, -11.30),
+        stone
+    );
+
+    greenhouse_box(
+        world,
+        Vec3(-4.40, 0.0, 3.80),
+        Vec3(-1.36, 0.76, 3.90),
+        stone
+    );
+
+    greenhouse_box(
+        world,
+        Vec3(1.36, 0.0, 3.80),
+        Vec3(4.40, 0.76, 3.90),
+        stone
+    );
+
+    // Stone threshold step across the open doorway.
+    greenhouse_box(
+        world,
+        Vec3(-1.36, 0.0, 3.80),
+        Vec3(1.36, 0.055, 3.96),
+        stone
+    );
+
     // Front entrance glazing, leaving a central doorway.
     world.add(std::make_shared<Quad>(
         Vec3(-4.347, 0.72, 3.82),
@@ -3502,6 +3548,23 @@ inline HittableList make_greenhouse_scene() {
         basin_floor
     );
 
+    // Dark liner collar just outside the water edge: reads as the
+    // pond liner and gives the waterline a wet dark band.
+    auto pond_liner = std::make_shared<Lambertian>(
+        Vec3(0.028, 0.026, 0.024)
+    );
+
+    greenhouse_add_polygon_ring(
+        world,
+        pond_center_x,
+        pond_center_z,
+        0.020,
+        0.084,
+        pond_offset(0.002 * POND_SCALE),
+        pond_offset(0.018 * POND_SCALE),
+        pond_liner
+    );
+
     greenhouse_add_polygon_prism(
         world,
         pond_center_x,
@@ -4157,8 +4220,8 @@ inline HittableList make_greenhouse_scene() {
         5527
     );
 
-    const auto add_fallen_leaf = [&](double x, double z, double size,
-                                     double angle, int tint) {
+    const auto add_fallen_leaf = [&](double x, double y, double z,
+                                     double size, double angle, int tint) {
         auto litter = std::make_shared<TintedMaterial>(
             std::make_shared<Lambertian>(litter_base),
             (tint == 0) ? Vec3(1.0, 1.0, 1.0)
@@ -4168,8 +4231,7 @@ inline HittableList make_greenhouse_scene() {
 
         greenhouse_add_leaf(
             world,
-            Vec3(x, 0.112 + 0.004 * std::sin(x * 91.0 + z),
-                 z),
+            Vec3(x, y, z),
             Vec3(
                 size * std::cos(angle),
                 0.014,
@@ -4196,12 +4258,19 @@ inline HittableList make_greenhouse_scene() {
 
         add_fallen_leaf(
             leaf_x,
+            0.112 + 0.004 * std::sin(leaf_x * 91.0 + leaf_z),
             leaf_z,
             0.07 + 0.05 * fraction,
             6.28318530717958647692 * fraction,
             i % 3
         );
     }
+
+    // A few leaves blown onto the pond surface.
+    add_fallen_leaf(-1.55, 0.0875, 0.05, 0.080, 1.1, 1);
+    add_fallen_leaf(-2.30, 0.0875, 0.80, 0.075, 2.6, 0);
+    add_fallen_leaf(-1.75, 0.0875, 0.42, 0.065, 4.2, 2);
+    add_fallen_leaf(-2.75, 0.0875, 0.60, 0.085, 5.0, 1);
 
     // Island trees outside the glazing give the background a real
     // forest canopy instead of open lawn.
