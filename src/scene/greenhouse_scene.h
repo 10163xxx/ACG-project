@@ -1376,10 +1376,18 @@ inline void greenhouse_add_lily_pad(
     const double lean_direction = variation(2) * 2.0 * PI;
     const double lean_amount = 0.006 + 0.006 * variation(3);
 
+    // One lobe sags into the water: its tip sits just below the
+    // surface instead of riding the rim.
+    const int droop_side = (notch_side + 3) % SIDES;
+
     std::vector<Vec3> vertices;
+    std::vector<Vec3> texcoords;
     std::vector<TriangleMesh::Face> faces;
+    std::vector<TriangleMesh::FaceUV> face_texcoords;
+    std::vector<bool> face_has_uv;
 
     vertices.emplace_back(center_x, y + 0.004, center_z);
+    texcoords.emplace_back(0.5, 0.5, 0.0);
 
     for (int side = 0; side < SIDES; ++side) {
         double lobe = 0.70 + 0.52 * variation(4 + side);
@@ -1397,34 +1405,55 @@ inline void greenhouse_add_lily_pad(
 
         const double rim_radius = radius * lobe;
 
-        // The rim lifts out of the water and the pad leans, so the
-        // silhouette catches light unevenly around its edge.
-        const double rim_y =
-            y + 0.011
+        // The rim lifts out of the water unevenly, the pad leans,
+        // and the drooping lobe dips under the surface.
+        double rim_y =
+            y + 0.009
+            + 0.010 * variation(20 + side)
             + lean_amount * std::cos(angle - lean_direction)
-            + 0.004 * (variation(16 + side) - 0.5);
+            + 0.003 * (variation(16 + side) - 0.5);
 
-        vertices.emplace_back(
-            center_x + std::cos(angle) * rim_radius,
-            rim_y,
-            center_z + std::sin(angle) * rim_radius
+        if (side == droop_side) {
+            rim_y = y - 0.006;
+        }
+
+        const double rim_x =
+            center_x + std::cos(angle) * rim_radius;
+
+        const double rim_z =
+            center_z + std::sin(angle) * rim_radius;
+
+        vertices.emplace_back(rim_x, rim_y, rim_z);
+
+        // Radial UVs spread one vein-texture tile across the leaf.
+        texcoords.emplace_back(
+            0.5 + (rim_x - center_x) / (2.6 * radius),
+            0.5 + (rim_z - center_z) / (2.6 * radius),
+            0.0
         );
     }
 
     for (int side = 0; side < SIDES; ++side) {
         const int next = (side + 1) % SIDES;
 
-        faces.push_back({
+        const TriangleMesh::Face face = {
             static_cast<std::size_t>(0),
             static_cast<std::size_t>(side) + 1,
             static_cast<std::size_t>(next) + 1
-        });
+        };
+
+        faces.push_back(face);
+        face_texcoords.push_back(face);
+        face_has_uv.push_back(true);
     }
 
     world.add(std::make_shared<TriangleMesh>(
         vertices,
         faces,
-        material
+        material,
+        texcoords,
+        face_texcoords,
+        face_has_uv
     ));
 }
 
@@ -3631,11 +3660,15 @@ inline HittableList make_greenhouse_scene() {
     add_pond_rock("rock_moss_set_01_rock06", -1.92, -0.62, 0.15, 0.030);
     add_pond_rock("rock_moss_set_01_rock01", -2.42, -0.10, 0.13, 0.030);
 
-    // Lily pads float on the pond surface.
-    auto lily_pad = std::make_shared<PrincipledBSDF>(
-        Vec3(0.165, 0.335, 0.115),
-        0.0,
-        0.42
+    // Lily pads float on the pond surface: a generated radial-vein
+    // diffuse texture instead of a flat green card.
+    auto lily_pad = std::make_shared<Lambertian>(
+        std::make_shared<ImageTexture>(
+            "assets/textures/lily_pad.ppm",
+            true,
+            false,
+            TextureAddressMode::Repeat
+        )
     );
 
     const auto add_lily_pad = [&](double x, double z, double radius) {
@@ -3730,7 +3763,20 @@ inline HittableList make_greenhouse_scene() {
         0.55
     );
 
+    auto petal_outer = std::make_shared<PrincipledBSDF>(
+        Vec3(0.90, 0.72, 0.88),
+        0.0,
+        0.50
+    );
+
+    auto petal_inner = std::make_shared<PrincipledBSDF>(
+        Vec3(0.96, 0.93, 0.96),
+        0.0,
+        0.50
+    );
+
     const auto add_lily_flower = [&](double x, double z, int seed) {
+        // Outer ring: pinker petals leaning outward and down.
         for (int i = 0; i < 8; ++i) {
             const double value = std::sin(
                 seed * 12.9898 + i * 37.719
@@ -3746,20 +3792,48 @@ inline HittableList make_greenhouse_scene() {
                 world,
                 Vec3(x, 0.105, z),
                 Vec3(
-                    0.060 * std::cos(angle),
-                    0.15 + 0.04 * fraction,
-                    0.060 * std::sin(angle)
+                    0.075 * std::cos(angle),
+                    0.10 + 0.03 * fraction,
+                    0.075 * std::sin(angle)
                 ),
-                0.042,
-                -0.025,
-                petal_material,
+                0.040,
+                -0.055,
+                petal_outer,
+                false
+            );
+        }
+
+        // Inner ring: whiter, more upright petals cupping the core.
+        for (int i = 0; i < 6; ++i) {
+            const double value = std::sin(
+                seed * 26.5432 + i * 43.117
+            ) * 43758.5453;
+
+            const double fraction = value - std::floor(value);
+
+            const double angle =
+                6.28318530717958647692
+                * (static_cast<double>(i) + 0.5) / 6.0
+                + 0.3 * fraction;
+
+            greenhouse_add_leaf(
+                world,
+                Vec3(x, 0.115, z),
+                Vec3(
+                    0.030 * std::cos(angle),
+                    0.16 + 0.03 * fraction,
+                    0.030 * std::sin(angle)
+                ),
+                0.030,
+                -0.075,
+                petal_inner,
                 false
             );
         }
 
         world.add(std::make_shared<Sphere>(
-            Vec3(x, 0.14, z),
-            0.022,
+            Vec3(x, 0.175, z),
+            0.016,
             flower_core
         ));
     };
