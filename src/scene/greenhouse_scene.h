@@ -1380,16 +1380,18 @@ inline void greenhouse_add_lily_pad(
     // surface instead of riding the rim.
     const int droop_side = (notch_side + 3) % SIDES;
 
-    std::vector<Vec3> vertices;
-    std::vector<Vec3> texcoords;
-    std::vector<TriangleMesh::Face> faces;
-    std::vector<TriangleMesh::FaceUV> face_texcoords;
-    std::vector<bool> face_has_uv;
+    // Regular waves beat random jitter: a continuous rim wave and a
+    // scalloped edge read as a living leaf, per-vertex noise reads
+    // as crumpled paper.
+    const double wave_phase = variation(30) * 2.0 * PI;
+    const double scallop_phase = variation(31) * 2.0 * PI;
 
-    vertices.emplace_back(center_x, y + 0.004, center_z);
-    texcoords.emplace_back(0.5, 0.5, 0.0);
+    const auto side_angle = [&](int side) {
+        return rotation
+            + 2.0 * PI * static_cast<double>(side) / SIDES;
+    };
 
-    for (int side = 0; side < SIDES; ++side) {
+    const auto lobe_radius = [&](int side) {
         double lobe = 0.70 + 0.52 * variation(4 + side);
 
         if (side == notch_side) {
@@ -1400,35 +1402,71 @@ inline void greenhouse_add_lily_pad(
             lobe *= 0.78;
         }
 
-        const double angle =
-            rotation + 2.0 * PI * static_cast<double>(side) / SIDES;
+        lobe *= 1.0
+            + 0.06 * std::cos(5.0 * side_angle(side) + scallop_phase);
 
-        const double rim_radius = radius * lobe;
+        return radius * lobe;
+    };
 
-        // The rim lifts out of the water unevenly, the pad leans,
-        // and the drooping lobe dips under the surface.
-        double rim_y =
-            y + 0.009
-            + 0.010 * variation(20 + side)
-            + lean_amount * std::cos(angle - lean_direction)
-            + 0.003 * (variation(16 + side) - 0.5);
-
+    const auto rim_height = [&](int side) {
         if (side == droop_side) {
-            rim_y = y - 0.006;
+            return y - 0.006;
         }
 
-        const double rim_x =
-            center_x + std::cos(angle) * rim_radius;
+        const double angle = side_angle(side);
 
-        const double rim_z =
-            center_z + std::sin(angle) * rim_radius;
+        return y + 0.006
+            + 0.008 * std::cos(3.0 * angle + wave_phase)
+            + lean_amount * std::cos(angle - lean_direction);
+    };
 
-        vertices.emplace_back(rim_x, rim_y, rim_z);
+    std::vector<Vec3> vertices;
+    std::vector<Vec3> texcoords;
+    std::vector<TriangleMesh::Face> faces;
+    std::vector<TriangleMesh::FaceUV> face_texcoords;
+    std::vector<bool> face_has_uv;
 
-        // Radial UVs spread one vein-texture tile across the leaf.
+    vertices.emplace_back(center_x, y + 0.002, center_z);
+    texcoords.emplace_back(0.5, 0.5, 0.0);
+
+    // Mid ring: two-thirds of the way out, rising with the rim, so
+    // the top shades as a shallow bowl instead of a flat disc.
+    const std::size_t mid_base = 1;
+    const std::size_t rim_base = 1 + SIDES;
+
+    for (int side = 0; side < SIDES; ++side) {
+        const double angle = side_angle(side);
+
+        const double ring_radius = 0.55 * lobe_radius(side);
+
+        vertices.emplace_back(
+            center_x + std::cos(angle) * ring_radius,
+            y + 0.004
+                + 0.5 * (rim_height(side) - y - 0.002),
+            center_z + std::sin(angle) * ring_radius
+        );
+
         texcoords.emplace_back(
-            0.5 + (rim_x - center_x) / (2.6 * radius),
-            0.5 + (rim_z - center_z) / (2.6 * radius),
+            0.5 + std::cos(angle) * ring_radius / (2.6 * radius),
+            0.5 + std::sin(angle) * ring_radius / (2.6 * radius),
+            0.0
+        );
+    }
+
+    for (int side = 0; side < SIDES; ++side) {
+        const double angle = side_angle(side);
+
+        const double rim_radius = lobe_radius(side);
+
+        vertices.emplace_back(
+            center_x + std::cos(angle) * rim_radius,
+            rim_height(side),
+            center_z + std::sin(angle) * rim_radius
+        );
+
+        texcoords.emplace_back(
+            0.5 + std::cos(angle) * rim_radius / (2.6 * radius),
+            0.5 + std::sin(angle) * rim_radius / (2.6 * radius),
             0.0
         );
     }
@@ -1436,14 +1474,34 @@ inline void greenhouse_add_lily_pad(
     for (int side = 0; side < SIDES; ++side) {
         const int next = (side + 1) % SIDES;
 
-        const TriangleMesh::Face face = {
+        const TriangleMesh::Face inner = {
             static_cast<std::size_t>(0),
-            static_cast<std::size_t>(side) + 1,
-            static_cast<std::size_t>(next) + 1
+            mid_base + static_cast<std::size_t>(side),
+            mid_base + static_cast<std::size_t>(next)
         };
 
-        faces.push_back(face);
-        face_texcoords.push_back(face);
+        faces.push_back(inner);
+        face_texcoords.push_back(inner);
+        face_has_uv.push_back(true);
+
+        const TriangleMesh::Face outer_a = {
+            mid_base + static_cast<std::size_t>(side),
+            rim_base + static_cast<std::size_t>(side),
+            rim_base + static_cast<std::size_t>(next)
+        };
+
+        const TriangleMesh::Face outer_b = {
+            mid_base + static_cast<std::size_t>(side),
+            rim_base + static_cast<std::size_t>(next),
+            mid_base + static_cast<std::size_t>(next)
+        };
+
+        faces.push_back(outer_a);
+        face_texcoords.push_back(outer_a);
+        face_has_uv.push_back(true);
+
+        faces.push_back(outer_b);
+        face_texcoords.push_back(outer_b);
         face_has_uv.push_back(true);
     }
 
@@ -1454,6 +1512,111 @@ inline void greenhouse_add_lily_pad(
         texcoords,
         face_texcoords,
         face_has_uv
+    ));
+}
+
+// Spoon-curved petal: a small grid swept from base to tip, narrow
+// at the base, widest near the middle and drawn to a point, with
+// the long edges lifted into a cup and a gentle mid-length arc.
+inline void greenhouse_add_petal(
+    HittableList& world,
+    const Vec3& base,
+    const Vec3& tip_offset,
+    double width,
+    double cup,
+    double bend,
+    const std::shared_ptr<const Material>& material
+) {
+    constexpr int SEGMENTS = 3;   // along the length
+    constexpr int COLUMNS = 3;    // across the width
+    constexpr double PI = 3.14159265358979323846;
+
+    const double length = tip_offset.length();
+
+    if (length < 1e-9) {
+        return;
+    }
+
+    const Vec3 forward = tip_offset / length;
+
+    Vec3 side = cross(Vec3(0.0, 1.0, 0.0), forward);
+
+    const double side_length = side.length();
+
+    if (side_length < 1e-9) {
+        side = Vec3(1.0, 0.0, 0.0);
+    } else {
+        side = side / side_length;
+    }
+
+    std::vector<Vec3> vertices;
+    std::vector<TriangleMesh::Face> faces;
+
+    vertices.reserve((SEGMENTS + 1) * COLUMNS);
+
+    for (int l = 0; l <= SEGMENTS; ++l) {
+        const double t =
+            static_cast<double>(l) / SEGMENTS;
+
+        // Width profile: narrow base, full middle, pointed tip.
+        double profile =
+            0.28
+            + 0.72 * std::sin(PI * std::min(1.0, t * 1.02));
+
+        // A floor on the tip pinch keeps the last row of vertices
+        // from collapsing into one point (degenerate triangles).
+        profile *= std::pow(std::max(1.0 - t, 0.015), 0.30);
+
+        const double half_width = 0.5 * width * profile;
+
+        const Vec3 center = base + tip_offset * t;
+
+        for (int column = 0; column < COLUMNS; ++column) {
+            const double w =
+                static_cast<double>(column)
+                - 0.5 * (COLUMNS - 1);
+
+            const double lateral = half_width * w;
+
+            // Cup: edges lift above the centre line, relaxing
+            // toward the tip.
+            const double cup_y =
+                cup * lateral * lateral * (1.0 - 0.55 * t);
+
+            // Mid-length arc: the blade bows up and settles back.
+            const double arc_y =
+                bend * std::sin(PI * t);
+
+            vertices.emplace_back(
+                center.x + side.x * lateral,
+                center.y + cup_y + arc_y,
+                center.z + side.z * lateral
+            );
+        }
+    }
+
+    for (int l = 0; l < SEGMENTS; ++l) {
+        for (int c = 0; c < COLUMNS - 1; ++c) {
+            const std::size_t a =
+                static_cast<std::size_t>(l) * COLUMNS + c;
+
+            const std::size_t b = a + 1;
+
+            const std::size_t d =
+                (static_cast<std::size_t>(l) + 1) * COLUMNS + c + 1;
+
+            const std::size_t e =
+                (static_cast<std::size_t>(l) + 1) * COLUMNS + c;
+
+            faces.push_back({a, b, d});
+            faces.push_back({a, d, e});
+        }
+    }
+
+    world.add(std::make_shared<TriangleMesh>(
+        vertices,
+        faces,
+        material
     ));
 }
 
@@ -3661,14 +3824,29 @@ inline HittableList make_greenhouse_scene() {
     add_pond_rock("rock_moss_set_01_rock01", -2.42, -0.10, 0.13, 0.030);
 
     // Lily pads float on the pond surface: a generated radial-vein
-    // diffuse texture instead of a flat green card.
-    auto lily_pad = std::make_shared<Lambertian>(
-        std::make_shared<ImageTexture>(
-            "assets/textures/lily_pad.ppm",
-            true,
-            false,
-            TextureAddressMode::Repeat
-        )
+    // diffuse texture whose luminance also drives a bump map, so the
+    // veins and domed centre shade like a real leaf surface.
+    auto lily_pad_texture = std::make_shared<ImageTexture>(
+        "assets/textures/lily_pad.ppm",
+        true,
+        false,
+        TextureAddressMode::Repeat
+    );
+
+    // The bump uses a blurred copy of the vein texture: the full-
+    // frequency texture has unbounded gradient where the veins
+    // converge at the centre, which flips normals skyward.
+    auto lily_pad_height = std::make_shared<ImageTexture>(
+        "assets/textures/lily_pad_height.ppm",
+        true,
+        false,
+        TextureAddressMode::Repeat
+    );
+
+    auto lily_pad = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<Lambertian>(lily_pad_texture),
+        lily_pad_height,
+        0.35
     );
 
     const auto add_lily_pad = [&](double x, double z, double radius) {
@@ -3775,9 +3953,27 @@ inline HittableList make_greenhouse_scene() {
         0.50
     );
 
+    auto flower_stem = std::make_shared<PrincipledBSDF>(
+        Vec3(0.13, 0.28, 0.09),
+        0.0,
+        0.55
+    );
+
     const auto add_lily_flower = [&](double x, double z, int seed) {
-        // Outer ring: pinker petals leaning outward and down.
-        for (int i = 0; i < 8; ++i) {
+        // The bloom rises on a stem out of the water.
+        greenhouse_add_octagon_prism(
+            world,
+            x,
+            0.020,
+            0.125,
+            z,
+            0.008,
+            flower_stem
+        );
+
+        // Outer ring: pinker petals spread with gaps so water shows
+        // between them instead of a solid white mass.
+        for (int i = 0; i < 7; ++i) {
             const double value = std::sin(
                 seed * 12.9898 + i * 37.719
             ) * 43758.5453;
@@ -3786,25 +3982,25 @@ inline HittableList make_greenhouse_scene() {
 
             const double angle =
                 6.28318530717958647692
-                * (static_cast<double>(i) + 0.4 * fraction) / 8.0;
+                * (static_cast<double>(i) + 0.4 * fraction) / 7.0;
 
-            greenhouse_add_leaf(
+            greenhouse_add_petal(
                 world,
-                Vec3(x, 0.105, z),
+                Vec3(x, 0.122, z),
                 Vec3(
-                    0.075 * std::cos(angle),
-                    0.10 + 0.03 * fraction,
-                    0.075 * std::sin(angle)
+                    0.095 * std::cos(angle),
+                    0.050 + 0.015 * fraction,
+                    0.095 * std::sin(angle)
                 ),
-                0.040,
-                -0.055,
-                petal_outer,
-                false
+                0.036,
+                14.0,
+                0.016,
+                petal_outer
             );
         }
 
-        // Inner ring: whiter, more upright petals cupping the core.
-        for (int i = 0; i < 6; ++i) {
+        // Inner ring: whiter petals cupping upward around the core.
+        for (int i = 0; i < 5; ++i) {
             const double value = std::sin(
                 seed * 26.5432 + i * 43.117
             ) * 43758.5453;
@@ -3813,27 +4009,55 @@ inline HittableList make_greenhouse_scene() {
 
             const double angle =
                 6.28318530717958647692
-                * (static_cast<double>(i) + 0.5) / 6.0
+                * (static_cast<double>(i) + 0.5) / 5.0
                 + 0.3 * fraction;
 
-            greenhouse_add_leaf(
+            greenhouse_add_petal(
                 world,
-                Vec3(x, 0.115, z),
+                Vec3(x, 0.125, z),
                 Vec3(
-                    0.030 * std::cos(angle),
-                    0.16 + 0.03 * fraction,
-                    0.030 * std::sin(angle)
+                    0.044 * std::cos(angle),
+                    0.115 + 0.02 * fraction,
+                    0.044 * std::sin(angle)
                 ),
-                0.030,
-                -0.075,
-                petal_inner,
-                false
+                0.032,
+                18.0,
+                0.010,
+                petal_inner
+            );
+        }
+
+        // Stamens: a ring of golden filaments around the core, so
+        // the centre reads as a flower rather than a bare ball.
+        for (int i = 0; i < 5; ++i) {
+            const double value = std::sin(
+                seed * 39.8712 + i * 51.317
+            ) * 43758.5453;
+
+            const double fraction = value - std::floor(value);
+
+            const double angle =
+                6.28318530717958647692
+                * (static_cast<double>(i) + 0.3 * fraction) / 5.0;
+
+            greenhouse_add_petal(
+                world,
+                Vec3(x, 0.150, z),
+                Vec3(
+                    0.017 * std::cos(angle),
+                    0.048 + 0.012 * fraction,
+                    0.017 * std::sin(angle)
+                ),
+                0.008,
+                6.0,
+                0.004,
+                flower_core
             );
         }
 
         world.add(std::make_shared<Sphere>(
-            Vec3(x, 0.175, z),
-            0.016,
+            Vec3(x, 0.162, z),
+            0.011,
             flower_core
         ));
     };
