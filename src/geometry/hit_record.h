@@ -46,6 +46,11 @@ struct HitRecord {
     double ray_cone_width = 0.0;
     bool has_ray_cone = false;
 
+    // Distance travelled inside a participating medium up to this
+    // event (valid on is_volume hits). Used by volumetric emission,
+    // which accumulates analytically along that length.
+    double medium_distance = 0.0;
+
     // Surface-point derivatives with respect to screen-space pixel steps.
     Vec3 dpdx;
     Vec3 dpdy;

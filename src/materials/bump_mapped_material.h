@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/math_utils.h"
 #include "materials/material.h"
 #include "materials/texture.h"
 #include "materials/material_decorator.h"
@@ -43,13 +44,13 @@ public:
         }
 
         const Vec3 geometric_normal =
-            normalize_or(
+            math_utils::normalize_or(
                 hit.normal,
                 Vec3(0.0, 1.0, 0.0)
             );
 
         Vec3 base_normal =
-            normalize_or(
+            math_utils::normalize_or(
                 base_material_->shading_normal(incoming, hit),
                 geometric_normal
             );
@@ -137,7 +138,7 @@ public:
         Vec3 world_normal =
             base_normal - strength_ * world_gradient;
 
-        world_normal = normalize_or(
+        world_normal = math_utils::normalize_or(
             world_normal,
             geometric_normal
         );
@@ -151,7 +152,7 @@ public:
                 world_normal -
                 hemisphere_dot * geometric_normal;
 
-            world_normal = normalize_or(
+            world_normal = math_utils::normalize_or(
                 world_normal,
                 geometric_normal
             );
@@ -259,18 +260,4 @@ private:
             0.0722 * color.z;
     }
 
-    static Vec3 normalize_or(
-        const Vec3& value,
-        const Vec3& fallback
-    ) {
-        const double length_squared =
-            value.length_squared();
-
-        if (!std::isfinite(length_squared) ||
-            length_squared < 1e-20) {
-            return fallback;
-        }
-
-        return value / std::sqrt(length_squared);
-    }
 };

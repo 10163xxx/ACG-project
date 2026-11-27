@@ -7,8 +7,12 @@
 
 class Isotropic final : public Material {
 public:
-    explicit Isotropic(const Vec3& albedo)
-        : albedo_(albedo) {}
+    explicit Isotropic(
+        const Vec3& albedo,
+        const Vec3& emission = Vec3(0.0, 0.0, 0.0)
+    )
+        : albedo_(albedo),
+          emission_(emission) {}
 
     bool scatter(
         const Ray& incoming,
@@ -48,6 +52,10 @@ public:
         return true;
     }
 
+    Vec3 volumetric_emission() const override {
+        return emission_;
+    }
+
     Vec3 evaluate_bsdf(
         const HitRecord& hit,
         const Vec3& outgoing_direction,
@@ -78,4 +86,5 @@ public:
 
 private:
     Vec3 albedo_;
+    Vec3 emission_;
 };

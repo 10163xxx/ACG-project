@@ -17,12 +17,13 @@ public:
     InhomogeneousMedium(
         std::shared_ptr<const Hittable> boundary,
         double density,
-        const Vec3& albedo
+        const Vec3& albedo,
+        const Vec3& emission = Vec3(0.0, 0.0, 0.0)
     )
         : boundary_(std::move(boundary)),
           density_(density),
           phase_function_(
-              std::make_shared<Isotropic>(albedo)
+              std::make_shared<Isotropic>(albedo, emission)
           ) {
         if (!boundary_) {
             throw std::invalid_argument(
@@ -68,6 +69,8 @@ public:
         const std::vector<Interval> intervals =
             medium_intervals(ray, ray_t);
 
+        double completed = 0.0;
+
         for (const Interval& interval : intervals) {
             const double segment_length =
                 (interval.max - interval.min) * ray_length;
@@ -109,9 +112,16 @@ public:
                     record.is_volume = true;
                     record.material = phase_function_;
 
+                    // Emission accumulates analytically along the
+                    // in-medium length up to this event.
+                    record.medium_distance =
+                        completed + travelled;
+
                     return true;
                 }
             }
+
+            completed += segment_length;
         }
 
         return false;

@@ -20,11 +20,13 @@ namespace Random {
         engine().seed(value);
     }
 
+    // One uniform double in [0, 1) from a single 64-bit draw:
+    // the top 53 bits become the mantissa. Equivalent quality to
+    // generate_canonical for rendering purposes, without the
+    // per-call loop and division.
     inline double random_double() {
-        return std::generate_canonical<
-            double,
-            std::numeric_limits<double>::digits
-        >(engine());
+        return static_cast<double>(engine()() >> 11)
+            * (1.0 / 9007199254740992.0);
     }
 
     inline double random_double(double min, double max) {

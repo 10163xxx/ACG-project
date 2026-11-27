@@ -17,12 +17,13 @@ public:
     ConstantMedium(
         std::shared_ptr<const Hittable> boundary,
         double density,
-        const Vec3& albedo
+        const Vec3& albedo,
+        const Vec3& emission = Vec3(0.0, 0.0, 0.0)
     )
         : boundary_(std::move(boundary)),
           density_(density),
           phase_function_(
-              std::make_shared<Isotropic>(albedo)
+              std::make_shared<Isotropic>(albedo, emission)
           ) {
         if (!boundary_) {
             throw std::invalid_argument(
@@ -112,6 +113,7 @@ public:
                 record.v = 0.0;
                 record.is_volume = true;
                 record.material = phase_function_;
+                record.medium_distance = sampled_distance;
 
                 return true;
             }

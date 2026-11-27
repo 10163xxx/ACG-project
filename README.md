@@ -50,7 +50,10 @@ The project focuses on physically based light transport, material evaluation, te
 - OBJ mesh loading
 - MTL material loading
 - Imported mesh materials and textures
-- Environment-map lighting
+- Environment-map lighting with an HDR sky (rainforest trail)
+- Multi-layer material: Fresnel clearcoat layer over an arbitrary
+  base with balanced two-lobe MIS sampling
+- Volumetric emission: analytic in-medium emission accumulation
 - Support for rendering scenes assembled from external assets
 
 ### Testing

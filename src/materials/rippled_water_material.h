@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/math_utils.h"
 #include "materials/material_decorator.h"
 
 // Wraps a base material and perturbs its shading normal with the
@@ -145,7 +146,7 @@ private:
 
         for (const Wave& wave : waves_) {
             const double wavenumber =
-                2.0 * 3.14159265358979323846 / wave.wavelength;
+                2.0 * math_utils::PI / wave.wavelength;
 
             const double phase =
                 wavenumber *
@@ -164,12 +165,12 @@ private:
     }
 
     Vec3 mapped_normal(const HitRecord& hit) const {
-        const Vec3 geometric_normal = normalize_or(
+        const Vec3 geometric_normal = math_utils::normalize_or(
             hit.normal,
             Vec3(0.0, 1.0, 0.0)
         );
 
-        Vec3 world_normal = normalize_or(
+        Vec3 world_normal = math_utils::normalize_or(
             geometric_normal - strength_ * ripple_gradient(hit.point),
             geometric_normal
         );
@@ -183,7 +184,7 @@ private:
                 world_normal -
                 hemisphere_dot * geometric_normal;
 
-            world_normal = normalize_or(
+            world_normal = math_utils::normalize_or(
                 world_normal,
                 geometric_normal
             );
@@ -192,17 +193,4 @@ private:
         return world_normal;
     }
 
-    static Vec3 normalize_or(
-        const Vec3& value,
-        const Vec3& fallback
-    ) {
-        const double length_squared = value.length_squared();
-
-        if (!std::isfinite(length_squared) ||
-            length_squared < 1e-20) {
-            return fallback;
-        }
-
-        return value / std::sqrt(length_squared);
-    }
 };

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/math_utils.h"
 #include "geometry/hittable.h"
 
 class Triangle : public Hittable {
@@ -104,7 +105,7 @@ public:
                 beta * normal_b_ +
                 gamma * normal_c_;
 
-            interpolated_normal = normalize_or(
+            interpolated_normal = math_utils::normalize_or(
                 interpolated_normal,
                 normal_
             );
@@ -206,7 +207,7 @@ public:
                 beta * normal_b_ +
                 gamma * normal_c_;
 
-            interpolated_normal = normalize_or(
+            interpolated_normal = math_utils::normalize_or(
                 interpolated_normal,
                 normal_
             );
@@ -279,19 +280,6 @@ private:
 
     std::shared_ptr<const Material> material_;
 
-    static Vec3 normalize_or(
-        const Vec3& value,
-        const Vec3& fallback
-    ) {
-        const double length_squared = value.length_squared();
-
-        if (!std::isfinite(length_squared) ||
-            length_squared < 1e-20) {
-            return fallback;
-        }
-
-        return value / std::sqrt(length_squared);
-    }
 
 
     bool intersect_differential_ray(
@@ -584,12 +572,12 @@ private:
             handedness = 1.0;
         }
 
-        tangent_ = normalize_or(
+        tangent_ = math_utils::normalize_or(
             tangent,
             Vec3(1.0, 0.0, 0.0)
         );
 
-        bitangent_ = handedness * normalize_or(
+        bitangent_ = handedness * math_utils::normalize_or(
             cross(normal_, tangent_),
             Vec3(0.0, 0.0, 1.0)
         );

@@ -123,6 +123,15 @@ inline RenderSetup make_render_setup(const SceneRequest& request) {
                 Vec3(0, 1.5, -1.8), 1.05, nullptr);
             s.geometry.add(std::make_shared<InhomogeneousMedium>(
                 boundary, .55, Vec3(.85, .92, 1)));
+
+            // Volumetric emission demo: a small glowing fog volume
+            // inside the same test frame.
+            auto glow_boundary = std::make_shared<Sphere>(
+                Vec3(0.7, 1.3, 0.4), 0.55, nullptr);
+            s.geometry.add(std::make_shared<InhomogeneousMedium>(
+                glow_boundary, 0.9, Vec3(0.3, 0.3, 0.3),
+                Vec3(2.0, 0.9, 0.35)));
+
             s.output = OutputPaths::RenderDirectory
                 + "inhomogeneous_volume_test.ppm";
             break;

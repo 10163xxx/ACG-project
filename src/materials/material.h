@@ -117,6 +117,12 @@ public:
         return false;
     }
 
+    // Emitted radiance per unit length from within a participating
+    // medium governed by this material (volumetric emission).
+    virtual Vec3 volumetric_emission() const {
+        return Vec3(0.0, 0.0, 0.0);
+    }
+
     // Samples the next ray and reports whether it passes
     // straight through without sampling the underlying BSDF.
     virtual bool scatter(

@@ -8,6 +8,7 @@
 
 #include "materials/material.h"
 #include "materials/texture.h"
+#include "core/math_utils.h"
 #include "materials/material_decorator.h"
 #include "materials/texture_sample_context.h"
 
@@ -45,13 +46,13 @@ public:
             return hit.get_shading_normal();
         }
         const Vec3 geometric_normal =
-            normalize_or(
+            math_utils::normalize_or(
                 hit.normal,
                 Vec3(0.0, 1.0, 0.0)
             );
 
         Vec3 base_normal =
-            normalize_or(
+            math_utils::normalize_or(
                 base_material_->shading_normal(incoming, hit),
                 geometric_normal
             );
@@ -65,7 +66,7 @@ public:
             dot(hit.tangent, base_normal) *
                 base_normal;
 
-        tangent = normalize_or(
+        tangent = math_utils::normalize_or(
             tangent,
             fallback_tangent(base_normal)
         );
@@ -76,9 +77,9 @@ public:
                 base_normal -
             dot(hit.bitangent, tangent) * tangent;
 
-        bitangent = normalize_or(
+        bitangent = math_utils::normalize_or(
             bitangent,
-            normalize_or(
+            math_utils::normalize_or(
                 cross(geometric_normal, tangent),
                 Vec3(0.0, 0.0, 1.0)
             )
@@ -110,7 +111,7 @@ public:
         );
 
         // Blend toward a flat normal according to normal strength.
-        tangent_normal = normalize_or(
+        tangent_normal = math_utils::normalize_or(
             Vec3(0.0, 0.0, 1.0) * (1.0 - normal_strength_) +
                 tangent_normal * normal_strength_,
             Vec3(0.0, 0.0, 1.0)
@@ -121,7 +122,7 @@ public:
             tangent_normal.y * bitangent +
             tangent_normal.z * base_normal;
 
-        world_normal = normalize_or(
+        world_normal = math_utils::normalize_or(
             world_normal,
             geometric_normal
         );
@@ -135,7 +136,7 @@ public:
                 world_normal -
                 geometric_dot * geometric_normal;
 
-            world_normal = normalize_or(
+            world_normal = math_utils::normalize_or(
                 world_normal,
                 geometric_normal
             );
@@ -157,13 +158,13 @@ public:
         const Vec3& incoming_direction
     ) const override {
         const Vec3 wo =
-            normalize_or(
+            math_utils::normalize_or(
                 outgoing_direction,
                 hit.normal
             );
 
         const Vec3 wi =
-            normalize_or(
+            math_utils::normalize_or(
                 incoming_direction,
                 hit.normal
             );
@@ -241,20 +242,6 @@ private:
     std::shared_ptr<const Texture> normal_map_;
     double normal_strength_ = 1.0;
 
-    static Vec3 normalize_or(
-        const Vec3& value,
-        const Vec3& fallback
-    ) {
-        const double length_squared =
-            value.length_squared();
-
-        if (!std::isfinite(length_squared) ||
-            length_squared < 1e-20) {
-            return fallback;
-        }
-
-        return value / std::sqrt(length_squared);
-    }
 
     static Vec3 fallback_tangent(const Vec3& normal) {
         const Vec3 helper =
@@ -262,7 +249,7 @@ private:
                 ? Vec3(0.0, 1.0, 0.0)
                 : Vec3(1.0, 0.0, 0.0);
 
-        return normalize_or(
+        return math_utils::normalize_or(
             cross(helper, normal),
             Vec3(1.0, 0.0, 0.0)
         );

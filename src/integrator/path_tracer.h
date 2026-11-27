@@ -217,6 +217,21 @@ public:
 
             radiance = radiance + emission_contribution;
 
+            // Volumetric emission: analytic accumulation of the
+            // emitting medium's radiance along the in-medium length
+            // that ends at this scattering event.
+            if (hit.is_volume && hit.medium_distance > 0.0) {
+                const Vec3 medium_emission =
+                    hit.material->volumetric_emission();
+
+                if (!medium_emission.near_zero()) {
+                    radiance = radiance
+                        + throughput
+                        * medium_emission
+                        * hit.medium_distance;
+                }
+            }
+
             const Vec3 direct_lighting =
                 hit.is_volume
                     ? DirectLighting::estimate_volume_lighting(

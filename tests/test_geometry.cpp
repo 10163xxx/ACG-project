@@ -4,7 +4,10 @@
 #include <memory>
 
 #include "geometry/aabb.h"
+#include "geometry/inhomogeneous_medium.h"
 #include "geometry/sphere.h"
+#include "core/random.h"
+#include "integrator/path_tracer.h"
 #include "geometry/hittable_list.h"
 #include "geometry/triangle.h"
 
@@ -145,8 +148,80 @@ namespace {
     }
 }
 
+void test_inhomogeneous_medium_emission_wiring() {
+    auto boundary = std::make_shared<Sphere>(
+        Vec3(0.0, 0.0, 0.0), 0.6, nullptr);
+
+    InhomogeneousMedium glow(
+        boundary, 0.9, Vec3(0.3, 0.3, 0.3), Vec3(14.0, 6.0, 2.0));
+
+    Ray ray(Vec3(0.0, 0.0, -3.0), Vec3(0.0, 0.0, 1.0));
+
+    int events = 0;
+    double distance_sum = 0.0;
+    HitRecord rec;
+
+    for (int i = 0; i < 200; ++i) {
+        if (glow.hit(ray, Interval(0.001, 1e30), rec)) {
+            ++events;
+            distance_sum += rec.medium_distance;
+
+            assert(rec.is_volume);
+            assert(rec.material != nullptr);
+            assert(rec.material->volumetric_emission().x > 10.0);
+        }
+    }
+
+    assert(events > 60);
+    assert(distance_sum / events > 0.4);
+    assert(distance_sum / events < 0.95);
+}
+
+void test_volumetric_emission_path_tracing() {
+    HittableList world;
+
+    auto boundary = std::make_shared<Sphere>(
+        Vec3(0.0, 0.0, 0.0), 0.6, nullptr);
+
+    world.add(std::make_shared<InhomogeneousMedium>(
+        boundary, 0.9, Vec3(0.3, 0.3, 0.3), Vec3(14.0, 6.0, 2.0)));
+
+    PathTracer tracer(8, 2);
+
+    // Individual rays are stochastic: an unscattered escape or an
+    // early escape into the background can dominate a single
+    // sample. Averaging over a fixed-seed batch, the accumulated
+    // volumetric emission must dominate and stay orange-tinted.
+    Random::seed(20261127);
+
+    double mean_x = 0.0;
+    double mean_z = 0.0;
+    const int rays = 100;
+
+    for (int i = 0; i < rays; ++i) {
+        const double ox = -0.05 + 0.1 * (i % 5) / 4.0;
+
+        const Vec3 radiance = tracer.trace(
+            Ray(Vec3(ox, 0.0, -3.0), Vec3(0.0, 0.0, 1.0)),
+            world,
+            world
+        );
+
+        mean_x += radiance.x;
+        mean_z += radiance.z;
+    }
+
+    mean_x /= rays;
+    mean_z /= rays;
+
+    assert(mean_x > 0.5);
+    assert(mean_x > mean_z);
+}
+
 int main() {
     test_sphere_bounding_box();
+    test_inhomogeneous_medium_emission_wiring();
+    test_volumetric_emission_path_tracing();
     test_aabb_hit();
     test_hittable_list_bounding_box();
     test_sphere_uv_coordinates();
