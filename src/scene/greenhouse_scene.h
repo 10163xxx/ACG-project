@@ -2017,13 +2017,13 @@ inline HittableList make_greenhouse_scene() {
     // perturbation so the paving catches light like real stone.
     auto floor_bump_texture = std::make_shared<TextureTransform>(
         std::make_shared<ImageTexture>(
-            "assets/textures/floor_bump.ppm",
+            "assets/textures/floor_bump_soft.ppm",
             true,
             false,
             TextureAddressMode::Repeat
         ),
-        9.0,
-        13.0,
+        5.0,
+        7.0,
         0.0,
         0.0
     );
@@ -2031,7 +2031,7 @@ inline HittableList make_greenhouse_scene() {
     auto floor = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(floor_texture),
         floor_bump_texture,
-        1.6
+        0.7
     );
 
     // Shared stone height map: the kerb stone uses a coarser tile,
@@ -2509,14 +2509,14 @@ inline HittableList make_greenhouse_scene() {
         world.add(std::make_shared<Quad>(
             Vec3(-4.554, 4.105, z),
             Vec3(4.508, 1.94, 0.0),
-            Vec3(0.0, 0.025, 0.0),
+            Vec3(0.0, 0.040, 0.0),
             iron
         ));
 
         world.add(std::make_shared<Quad>(
             Vec3(0.04, 5.985, z),
             Vec3(4.508, -1.94, 0.0),
-            Vec3(0.0, -0.025, 0.0),
+            Vec3(0.0, -0.040, 0.0),
             iron
         ));
     }
