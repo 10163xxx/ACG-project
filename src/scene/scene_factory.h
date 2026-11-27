@@ -46,8 +46,6 @@ inline RenderSetup make_render_setup(const SceneRequest& request) {
         from = Vec3(0.90, 1.82, 3.62);
         at = Vec3(-0.42, 1.24, -6.30);
         fov = 56;
-        aperture = 0.0;
-        focus = 13.0;
         s.geometry = make_greenhouse_scene();
         s.output = OutputPaths::RenderDirectory + "greenhouse_scene.ppm";
         s.point_lights.clear();

@@ -233,7 +233,6 @@ static Vec3 estimate_volume_point_lighting(
         const std::vector<PointLight>& point_lights
     ) {
         constexpr double EPSILON = 0.001;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         Vec3 total_radiance(0.0, 0.0, 0.0);
 
@@ -318,7 +317,6 @@ static Vec3 estimate_volume_environment_lighting(
         const EnvironmentMap& environment
     ) {
         constexpr double EPSILON = 0.001;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         double light_pdf = 0.0;
 
@@ -400,7 +398,6 @@ static Vec3 estimate_volume_area_lighting(
     ) {
         constexpr double EPSILON = 0.001;
         constexpr double MIN_DISTANCE = 2.0 * EPSILON;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         if (light_indices.empty()) {
             return Vec3(0.0, 0.0, 0.0);
@@ -558,7 +555,6 @@ static Vec3 estimate_environment_lighting_single(
         const EnvironmentMap& environment
     ) {
         constexpr double EPSILON = 0.001;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         double light_pdf = 0.0;
 
@@ -674,7 +670,6 @@ static Vec3 estimate_point_lighting(
         const std::vector<PointLight>& point_lights
     ) {
         constexpr double EPSILON = 0.001;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         Vec3 total_radiance(0.0, 0.0, 0.0);
 
@@ -829,7 +824,6 @@ static Vec3 estimate_direct_lighting_single(
     ) {
         constexpr double EPSILON = 0.001;
         constexpr double MIN_DISTANCE = 2.0 * EPSILON;
-        constexpr double MIN_TRANSMITTANCE = 1e-12;
 
         const auto& objects = scene_objects.objects();
 

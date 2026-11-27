@@ -8,7 +8,6 @@
 #include <stdexcept>
 
 #include "geometry/mesh.h"
-#include "geometry/constant_medium.h"
 #include "geometry/hittable_list.h"
 #include "geometry/quad.h"
 #include "geometry/sphere.h"
@@ -2636,13 +2635,6 @@ inline HittableList make_greenhouse_scene() {
         )
     );
 
-    // Fern planters provide foreground and background depth.
-    auto fern_planter = std::make_shared<PrincipledBSDF>(
-        Vec3(0.16, 0.12, 0.085),
-        0.0,
-        0.72
-    );
-
     auto fern_soil = std::make_shared<Lambertian>(
         Vec3(0.075, 0.052, 0.028)
     );
@@ -2956,7 +2948,6 @@ inline HittableList make_greenhouse_scene() {
     );
 
     constexpr double BENCH_MIN_X = -3.97;
-    constexpr double BENCH_MAX_X = -2.47;
     constexpr double BENCH_MIN_Z = 1.30;
     constexpr double BENCH_MAX_Z = 3.20;
     constexpr double BENCH_TOP_Y = 0.595;
@@ -3929,12 +3920,6 @@ inline HittableList make_greenhouse_scene() {
 
     // Two lotus flowers: small rosettes of pale petals with a warm
     // centre, standing on the largest pads.
-    auto petal_material = std::make_shared<PrincipledBSDF>(
-        Vec3(0.87, 0.80, 0.88),
-        0.0,
-        0.50
-    );
-
     auto flower_core = std::make_shared<PrincipledBSDF>(
         Vec3(0.85, 0.62, 0.18),
         0.0,
@@ -4696,13 +4681,6 @@ inline HittableList make_greenhouse_scene() {
         -0.70,
         0.400,
         pedestal_cap
-    );
-
-    auto statue_diffuse = std::make_shared<ImageTexture>(
-        "assets/gothic_statue_2k.blend/textures/gothic_statue_diffuse.ppm",
-        true,
-        false,
-        TextureAddressMode::Repeat
     );
 
     auto statue_normal = std::make_shared<ImageTexture>(
