@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "geometry/aabb.h"
+#include "geometry/constant_medium.h"
 #include "geometry/inhomogeneous_medium.h"
 #include "geometry/sphere.h"
 #include "core/random.h"
@@ -218,8 +219,32 @@ void test_volumetric_emission_path_tracing() {
     assert(mean_x > mean_z);
 }
 
+void test_volumetric_alpha_shadow() {
+    // A fog volume must attenuate shadow rays partially: strictly
+    // between the full occlusion of an opaque surface and the
+    // clean transmittance of empty space (volumetric alpha shadow).
+    HittableList world;
+
+    auto boundary = std::make_shared<Sphere>(
+        Vec3(0.0, 0.0, 0.0), 0.6, nullptr);
+
+    world.add(std::make_shared<ConstantMedium>(
+        boundary, 1.5, Vec3(0.8, 0.8, 0.8)));
+
+    const Ray ray(
+        Vec3(0.0, 0.0, -3.0), Vec3(0.0, 0.0, 1.0));
+
+    const Vec3 t = world.transmittance(
+        ray, Interval(0.001, 1e30));
+
+    // Density 1.5 over the 1.2 m chord: exp(-1.8) ≈ 0.165.
+    assert(t.x > 0.05 && t.x < 0.9);
+    assert(std::abs(t.x - t.z) < 1e-9);
+}
+
 int main() {
     test_sphere_bounding_box();
+    test_volumetric_alpha_shadow();
     test_inhomogeneous_medium_emission_wiring();
     test_volumetric_emission_path_tracing();
     test_aabb_hit();

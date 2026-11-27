@@ -54,6 +54,8 @@ The project focuses on physically based light transport, material evaluation, te
 - Multi-layer material: Fresnel clearcoat layer over an arbitrary
   base with balanced two-lobe MIS sampling
 - Volumetric emission: analytic in-medium emission accumulation
+- Volumetric alpha shadow: density-based partial occlusion along
+  shadow rays through participating media
 - Support for rendering scenes assembled from external assets
 
 ### Testing

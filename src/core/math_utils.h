@@ -26,4 +26,12 @@ inline Vec3 normalize_or(
     return value / std::sqrt(length_squared);
 }
 
+// Schlick approximation of the Fresnel reflectance for a surface
+// with normal-incidence reflectance f0.
+inline double fresnel_schlick(double cosine, double f0) {
+    return f0
+        + (1.0 - f0)
+        * std::pow(1.0 - cosine, 5.0);
+}
+
 }

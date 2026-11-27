@@ -264,9 +264,7 @@ private:
     static constexpr double PI = math_utils::PI;
 
     double schlick(double cosine) const {
-        return f0_
-            + (1.0 - f0_)
-            * std::pow(1.0 - cosine, 5.0);
+        return math_utils::fresnel_schlick(cosine, f0_);
     }
 
     // GGX normal distribution for the half vector elevation.

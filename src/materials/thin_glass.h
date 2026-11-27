@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/math_utils.h"
 #include "materials/material.h"
 #include "core/random.h"
 
@@ -58,12 +59,9 @@ public:
         const double r0 =
             (ior_ - 1.0) / (ior_ + 1.0);
 
-        const double r0_squared = r0 * r0;
-
         const double fresnel =
-            r0_squared +
-            (1.0 - r0_squared) *
-            std::pow(1.0 - cosine, 5.0);
+            math_utils::fresnel_schlick(
+                cosine, r0 * r0);
 
         if (Random::random_double() < fresnel) {
             attenuation = Vec3(1.0, 1.0, 1.0);
@@ -110,12 +108,9 @@ public:
         const double r0 =
             (ior_ - 1.0) / (ior_ + 1.0);
 
-        const double r0_squared = r0 * r0;
-
         const double fresnel =
-            r0_squared +
-            (1.0 - r0_squared) *
-            std::pow(1.0 - cosine, 5.0);
+            math_utils::fresnel_schlick(
+                cosine, r0 * r0);
 
         return tint_ * (1.0 - fresnel);
     }

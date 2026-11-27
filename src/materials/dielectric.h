@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/math_utils.h"
 #include "materials/material.h"
 #include "core/random.h"
 
@@ -216,14 +217,12 @@ private:
         double cosine,
         double refraction_ratio
     ) {
-        double r0 =
+        const double r0 =
             (1.0 - refraction_ratio) /
             (1.0 + refraction_ratio);
 
-        r0 *= r0;
-
-        return r0 + (1.0 - r0)
-            * std::pow(1.0 - cosine, 5.0);
+        return math_utils::fresnel_schlick(
+            cosine, r0 * r0);
     }
 
     static double fresnel_reflectance(

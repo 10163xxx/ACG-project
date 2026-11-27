@@ -708,7 +708,7 @@ inline void greenhouse_add_plant(
 
     for (int i = 0; i < leaf_count; ++i) {
         const double angle =
-            6.28318530717958647692
+            2.0 * math_utils::PI
             * static_cast<double>(i)
             / leaf_count;
 
@@ -862,7 +862,6 @@ inline void greenhouse_add_hanging_basket(
     const std::shared_ptr<const Material>& vine_b,
     int seed
 ) {
-    constexpr double PI = 3.14159265358979323846;
 
     const double top_half = 0.21;
     const double bottom_half = 0.13;
@@ -900,8 +899,8 @@ inline void greenhouse_add_hanging_basket(
     // from every direction.
     for (int chain = 0; chain < 3; ++chain) {
         const double angle =
-            PI / 2.0
-            + 2.0 * PI * static_cast<double>(chain) / 3.0;
+            math_utils::PI / 2.0
+            + 2.0 * math_utils::PI * static_cast<double>(chain) / 3.0;
 
         const Vec3 top(x, chain_top_y, z);
 
@@ -951,7 +950,7 @@ inline void greenhouse_add_hanging_basket(
 
     for (int side_index = 0; side_index < SIDES; ++side_index) {
         const double angle =
-            2.0 * PI * static_cast<double>(side_index) / SIDES;
+            2.0 * math_utils::PI * static_cast<double>(side_index) / SIDES;
 
         vertices.emplace_back(
             x + std::cos(angle) * top_half,
@@ -962,7 +961,7 @@ inline void greenhouse_add_hanging_basket(
 
     for (int side_index = 0; side_index < SIDES; ++side_index) {
         const double angle =
-            2.0 * PI * static_cast<double>(side_index) / SIDES;
+            2.0 * math_utils::PI * static_cast<double>(side_index) / SIDES;
 
         vertices.emplace_back(
             x + std::cos(angle) * bottom_half,
@@ -1019,7 +1018,7 @@ inline void greenhouse_add_hanging_basket(
     // Trailing vines spill over the rim on all sides.
     for (int vine = 0; vine < 10; ++vine) {
         const double angle =
-            2.0 * PI * static_cast<double>(vine) / 10.0
+            2.0 * math_utils::PI * static_cast<double>(vine) / 10.0
             + 0.35 * (variation(vine) - 0.5);
 
         const double radial =
@@ -1056,7 +1055,7 @@ inline void greenhouse_add_hanging_basket(
     // A few young leaves stand upright in the middle.
     for (int upright = 0; upright < 4; ++upright) {
         const double angle =
-            2.0 * PI * static_cast<double>(upright) / 4.0
+            2.0 * math_utils::PI * static_cast<double>(upright) / 4.0
             + 0.5 * variation(upright + 40);
 
         const Vec3 base(
@@ -1138,7 +1137,6 @@ inline void greenhouse_add_polygon_prism(
     const std::shared_ptr<const Material>& material
 ) {
     const int sides = static_cast<int>(radii.size());
-    constexpr double PI = 3.14159265358979323846;
 
     std::vector<Vec3> vertices;
     std::vector<TriangleMesh::Face> faces;
@@ -1150,7 +1148,7 @@ inline void greenhouse_add_polygon_prism(
 
     for (int side = 0; side < sides; ++side) {
         const double angle =
-            2.0 * PI * static_cast<double>(side) / sides;
+            2.0 * math_utils::PI * static_cast<double>(side) / sides;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radii[side],
@@ -1161,7 +1159,7 @@ inline void greenhouse_add_polygon_prism(
 
     for (int side = 0; side < sides; ++side) {
         const double angle =
-            2.0 * PI * static_cast<double>(side) / sides;
+            2.0 * math_utils::PI * static_cast<double>(side) / sides;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radii[side],
@@ -1212,7 +1210,6 @@ inline void greenhouse_add_polygon_ring(
     const std::shared_ptr<const Material>& material
 ) {
     const int sides = static_cast<int>(inner_radii.size());
-    constexpr double PI = 3.14159265358979323846;
 
     std::vector<Vec3> vertices;
     std::vector<TriangleMesh::Face> faces;
@@ -1224,7 +1221,7 @@ inline void greenhouse_add_polygon_ring(
 
         for (int side = 0; side < sides; ++side) {
             const double angle =
-                2.0 * PI * static_cast<double>(side) / sides;
+                2.0 * math_utils::PI * static_cast<double>(side) / sides;
 
             const double radius =
                 inner ? inner_radii[side] : outer_radii[side];
@@ -1242,7 +1239,7 @@ inline void greenhouse_add_polygon_ring(
 
         for (int side = 0; side < sides; ++side) {
             const double angle =
-                2.0 * PI * static_cast<double>(side) / sides;
+                2.0 * math_utils::PI * static_cast<double>(side) / sides;
 
             const double radius =
                 inner ? inner_radii[side] : outer_radii[side];
@@ -1309,7 +1306,6 @@ inline void greenhouse_add_polygon_disc(
     const std::shared_ptr<const Material>& material
 ) {
     const int sides = static_cast<int>(radii.size());
-    constexpr double PI = 3.14159265358979323846;
 
     std::vector<Vec3> vertices;
     std::vector<TriangleMesh::Face> faces;
@@ -1318,7 +1314,7 @@ inline void greenhouse_add_polygon_disc(
 
     for (int side = 0; side < sides; ++side) {
         const double angle =
-            2.0 * PI * static_cast<double>(side) / sides;
+            2.0 * math_utils::PI * static_cast<double>(side) / sides;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radii[side],
@@ -1358,7 +1354,6 @@ inline void greenhouse_add_lily_pad(
     int seed
 ) {
     constexpr int SIDES = 12;
-    constexpr double PI = 3.14159265358979323846;
 
     const auto variation = [&](int index) {
         const double value =
@@ -1372,8 +1367,8 @@ inline void greenhouse_add_lily_pad(
     const int notch_side =
         static_cast<int>(variation(0) * SIDES) % SIDES;
 
-    const double rotation = variation(1) * 2.0 * PI;
-    const double lean_direction = variation(2) * 2.0 * PI;
+    const double rotation = variation(1) * 2.0 * math_utils::PI;
+    const double lean_direction = variation(2) * 2.0 * math_utils::PI;
     const double lean_amount = 0.006 + 0.006 * variation(3);
 
     // One lobe sags into the water: its tip sits just below the
@@ -1383,12 +1378,12 @@ inline void greenhouse_add_lily_pad(
     // Regular waves beat random jitter: a continuous rim wave and a
     // scalloped edge read as a living leaf, per-vertex noise reads
     // as crumpled paper.
-    const double wave_phase = variation(30) * 2.0 * PI;
-    const double scallop_phase = variation(31) * 2.0 * PI;
+    const double wave_phase = variation(30) * 2.0 * math_utils::PI;
+    const double scallop_phase = variation(31) * 2.0 * math_utils::PI;
 
     const auto side_angle = [&](int side) {
         return rotation
-            + 2.0 * PI * static_cast<double>(side) / SIDES;
+            + 2.0 * math_utils::PI * static_cast<double>(side) / SIDES;
     };
 
     const auto lobe_radius = [&](int side) {
@@ -1529,7 +1524,6 @@ inline void greenhouse_add_petal(
 ) {
     constexpr int SEGMENTS = 3;   // along the length
     constexpr int COLUMNS = 3;    // across the width
-    constexpr double PI = 3.14159265358979323846;
 
     const double length = tip_offset.length();
 
@@ -1561,7 +1555,7 @@ inline void greenhouse_add_petal(
         // Width profile: narrow base, full middle, pointed tip.
         double profile =
             0.28
-            + 0.72 * std::sin(PI * std::min(1.0, t * 1.02));
+            + 0.72 * std::sin(math_utils::PI * std::min(1.0, t * 1.02));
 
         // A floor on the tip pinch keeps the last row of vertices
         // from collapsing into one point (degenerate triangles).
@@ -1585,7 +1579,7 @@ inline void greenhouse_add_petal(
 
             // Mid-length arc: the blade bows up and settles back.
             const double arc_y =
-                bend * std::sin(PI * t);
+                bend * std::sin(math_utils::PI * t);
 
             vertices.emplace_back(
                 center.x + side.x * lateral,
@@ -1630,7 +1624,6 @@ inline void greenhouse_add_octagon_prism(
     const std::shared_ptr<const Material>& material
 ) {
     constexpr int SIDES = 8;
-    constexpr double PI = 3.14159265358979323846;
 
     std::vector<Vec3> vertices;
     std::vector<TriangleMesh::Face> faces;
@@ -1642,7 +1635,7 @@ inline void greenhouse_add_octagon_prism(
 
     for (int side = 0; side < SIDES; ++side) {
         const double angle =
-            2.0 * PI * static_cast<double>(side) / SIDES;
+            2.0 * math_utils::PI * static_cast<double>(side) / SIDES;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radius,
@@ -1653,7 +1646,7 @@ inline void greenhouse_add_octagon_prism(
 
     for (int side = 0; side < SIDES; ++side) {
         const double angle =
-            2.0 * PI * static_cast<double>(side) / SIDES;
+            2.0 * math_utils::PI * static_cast<double>(side) / SIDES;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radius,
