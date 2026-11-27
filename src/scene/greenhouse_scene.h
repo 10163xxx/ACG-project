@@ -1696,7 +1696,7 @@ inline HittableList make_greenhouse_scene() {
     const int kerb_count = 42;
 
     const auto pond_radius_at = [&](double angle) {
-        const double two_pi = 6.28318530717958647692;
+        const double two_pi = 2.0 * math_utils::PI;
 
         const double a = angle
             - std::floor(angle / two_pi) * two_pi;
@@ -1723,7 +1723,7 @@ inline HittableList make_greenhouse_scene() {
             jitter_value - std::floor(jitter_value);
 
         const double angle =
-            6.28318530717958647692
+            (2.0 * math_utils::PI)
             * (static_cast<double>(i) + (fraction - 0.5) * 0.6)
             / static_cast<double>(kerb_count);
 
@@ -1921,7 +1921,7 @@ inline HittableList make_greenhouse_scene() {
             const double fraction = value - std::floor(value);
 
             const double angle =
-                6.28318530717958647692 * static_cast<double>(i) / 9.0
+                (2.0 * math_utils::PI) * static_cast<double>(i) / 9.0
                 + 0.8 * fraction;
 
             const double spread = 0.05 + 0.09 * fraction;
@@ -1997,7 +1997,7 @@ inline HittableList make_greenhouse_scene() {
             const double fraction = value - std::floor(value);
 
             const double angle =
-                6.28318530717958647692
+                (2.0 * math_utils::PI)
                 * (static_cast<double>(i) + 0.4 * fraction) / 7.0;
 
             greenhouse_add_petal(
@@ -2024,7 +2024,7 @@ inline HittableList make_greenhouse_scene() {
             const double fraction = value - std::floor(value);
 
             const double angle =
-                6.28318530717958647692
+                (2.0 * math_utils::PI)
                 * (static_cast<double>(i) + 0.5) / 5.0
                 + 0.3 * fraction;
 
@@ -2053,7 +2053,7 @@ inline HittableList make_greenhouse_scene() {
             const double fraction = value - std::floor(value);
 
             const double angle =
-                6.28318530717958647692
+                (2.0 * math_utils::PI)
                 * (static_cast<double>(i) + 0.3 * fraction) / 5.0;
 
             greenhouse_add_petal(
@@ -2575,7 +2575,7 @@ inline HittableList make_greenhouse_scene() {
             0.112 + 0.004 * std::sin(leaf_x * 91.0 + leaf_z),
             leaf_z,
             0.07 + 0.05 * fraction,
-            6.28318530717958647692 * fraction,
+            (2.0 * math_utils::PI) * fraction,
             i % 3
         );
     }

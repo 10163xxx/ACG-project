@@ -572,7 +572,7 @@ inline void greenhouse_add_leaf(
 
         const double profile =
             0.04 + 0.96 * std::pow(
-                std::sin(3.14159265358979323846 * t),
+                std::sin(math_utils::PI * t),
                 0.85
             );
 
@@ -584,7 +584,7 @@ inline void greenhouse_add_leaf(
             + t * direction
             + Vec3(
                 0.0,
-                curvature * std::sin(3.14159265358979323846 * t),
+                curvature * std::sin(math_utils::PI * t),
                 0.0
             );
 
@@ -737,7 +737,7 @@ inline void greenhouse_add_plant(
     // A few upright leaves give the plant a fuller silhouette.
     for (int i = 0; i < 2; ++i) {
         const double angle =
-            3.14159265358979323846 * i + 0.6;
+            math_utils::PI * i + 0.6;
 
         const Vec3 direction(
             radius * 0.22 * std::cos(angle),
@@ -1096,7 +1096,7 @@ inline void greenhouse_add_octagon_disc(
 
     for (int side = 0; side < 8; ++side) {
         const double angle =
-            2.0 * 3.14159265358979323846 * static_cast<double>(side) / 8.0;
+            2.0 * math_utils::PI * static_cast<double>(side) / 8.0;
 
         vertices.emplace_back(
             center_x + std::cos(angle) * radius,
@@ -1720,7 +1720,7 @@ inline void greenhouse_add_cistern(
 
         for (int side = 0; side < SIDES; ++side) {
             const double angle =
-                2.0 * 3.14159265358979323846
+                2.0 * math_utils::PI
                 * static_cast<double>(side) / SIDES;
 
             vertices.emplace_back(
@@ -1818,7 +1818,7 @@ inline void greenhouse_add_cistern(
         const double fraction = value - std::floor(value);
 
         const double angle =
-            2.0 * 3.14159265358979323846 * fraction
+            2.0 * math_utils::PI * fraction
             + 0.7 * pebble;
 
         const double radial =
