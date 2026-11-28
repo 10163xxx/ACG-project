@@ -1,0 +1,239 @@
+% Midterm written report - Advanced Computer Graphics 2026
+% Compile with pdfLaTeX (Overleaf: New Project -> Upload this file
+% and report/figures/). Uses the ACM SIGGRAPH article template.
+%
+% TODO: fill in your real name in \author and the student ID comment
+% below before submission. If you work in a team of two, add the
+% second \author block for your teammate.
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{booktabs}
+
+\begin{document}
+
+% TODO: replace with your name (and your teammate's, if a team of two)
+\author{Your Name}
+\affiliation{%
+  \institution{Advanced Computer Graphics 2026}
+  \city{Beijing}
+  \country{China}}
+\email{your.email@example.com}
+
+\title{ACG Path Tracer: A CPU Path-Tracing Renderer for a Conservatory Scene}
+
+\begin{abstract}
+We present a C++17 CPU path tracer developed for the Advanced
+Computer Graphics 2026 course project (Topic 1: Image Rendering).
+The renderer implements the full light-transport pipeline: an
+iterative path-tracing integrator with multiple importance sampling,
+Russian roulette, and next-event estimation; a binned surface-area
+heuristic BVH; a material system spanning Lambertian, metallic,
+transmissive, Principled BSDF, multi-layer clearcoat, and spectral
+dispersion surfaces; image, procedural, normal, and height textures
+with an adaptive mipmap; participating media with volumetric
+emission, alpha shadowing, and an edge-avoiding \`a-trous denoiser.
+All components are exercised in an original greenhouse conservatory
+scene assembled from credited Poly Haven assets. This report
+summarizes the completed components, the methods used, the current
+visual results, and the plan for the remaining work.
+\end{abstract}
+
+\maketitle
+
+\section{Project Topic and Goal}
+
+The chosen topic is \emph{Topic 1: Image Rendering}, implemented as
+a software-based (CPU) renderer producing static images. The goal is
+a physically based path tracer that renders an original, aesthetically
+composed scene---a glass conservatory filled with plants, a pond, and
+an exhibition exhibit---while covering the core requirements (path
+tracing of diffuse and specular materials, scene creation,
+acceleration structure, transmissive materials, color textures,
+anti-aliasing, lights) and a broad selection of the optional
+components.
+
+The quality target is an image in which the perceptually dominant
+effects of a real greenhouse are reproduced: glass that both
+transmits and refracts, water with wave-driven reflections, dense
+foliage lit by a bright sky through glazing, and stone lit by sharp
+sunlight under a structured frame-shadow pattern.
+
+\section{Team}
+
+% TODO: team of two -> add the second author here
+This is an \textbf{individual} project. Author: Your Name.
+
+\section{Planned Technical Components and Schedule}
+
+Table~\ref{tab:schedule} lists the plan for the full project period
+with the milestone status as of the midterm submission.
+
+\begin{table}[t]
+\centering
+\caption{Project schedule. Completed items are marked \checkmark.}
+\label{tab:schedule}
+\begin{small}
+\begin{tabular}{p{0.30\linewidth}p{0.50\linewidth}c}
+\toprule
+Period & Milestone & Done \\
+\midrule
+Oct 13--26 & Path-tracing core: camera, sampling, PPM/JPG output & \checkmark \\
+Oct 27--Nov 9 & BVH (binned SAH), Lambertian/Metal/Dielectric/Principled BSDF, MIS + NEE + Russian roulette & \checkmark \\
+Nov 10--23 & Textures (image, procedural, normal, height, adaptive mipmap), volumes (homogeneous, inhomogeneous, emission, alpha shadow), greenhouse scene iteration & \checkmark \\
+Nov 24--Dec 2 & Multi-layer clearcoat material, spectral dispersion, \`a-trous denoiser, 960$\times$540 renders, \textbf{midterm report} & \checkmark \\
+Dec 3--20 & Optional toon-style rendering, quality polish, oral-report slide deck and live demo & \\
+Week 15 & Individual oral reports & \\
+Dec 30 & In-class spotlight presentation (if selected) & \\
+Jan 3--13 & Final written report, source-code submission & \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{table}
+
+\section{Completed Components and Methods}
+
+\subsection{Light Transport}
+
+The integrator is an iterative path tracer with next-event estimation
+(NEE) for point, area, and environment lights, BSDF sampling with
+multiple importance sampling (power heuristic), and Russian roulette
+starting at depth five. The renderer is multithreaded: image rows are
+distributed to 24 worker threads with atomic work stealing, and each
+thread owns an independent random stream. A configurable luminance
+clamp caps rare high-variance indirect contributions (fireflies).
+
+\subsection{Acceleration}
+
+A BVH with a binned surface-area heuristic (12 buckets, small leaves
+retained when splitting does not improve the estimate) accelerates all
+geometry. A benchmark harness compares it against the previous
+longest-axis median split and a linear list: the SAH build traces a
+2000-sphere test set 4.8$\times$ faster than a linear scan.
+
+\subsection{Materials}
+
+Beyond Lambertian, metallic, and transmissive dielectrics, the
+material system includes a Principled BSDF (metallic/roughness alloy
+model with texture inputs), a \emph{multi-layer} material combining a
+GGX clearcoat dielectric layer over an arbitrary base with Fresnel
+attenuation and balanced two-lobe MIS, and \emph{spectral dispersion}:
+a dielectric with per-channel refractive indices. Dispersion follows
+the principal-wavelength method---one wavelength channel is drawn per
+medium traversal, tracked through the medium stack, and the
+transmitted throughput carries the channel mask, an unbiased estimate
+of the three-channel average. Decorators (bump map, normal map, tint,
+opacity) compose with any material.
+
+\subsection{Textures}
+
+Image textures (P6 PPM pipeline), procedural Perlin noise, radial-vein
+leaf textures, UV normal maps, and height-map bump mapping are
+supported. Mipmaps with ray-cone footprints and anisotropic
+eigen-decomposition drive adaptive LOD selection. A linear-to-sRGB
+output stage applies ACES tone mapping.
+
+\subsection{Volumetric Rendering}
+
+Homogeneous and inhomogeneous (delta-tracked) participating media
+support density-based \emph{volumetric alpha shadowing} along shadow
+rays, analytic \emph{volumetric emission} accumulated along the
+in-medium length, and Fresnel shadow transmission through dielectric
+boundaries. Medium state is tracked per path and per shadow ray with
+inside/outside bookkeeping.
+
+\subsection{Denoising}
+
+An edge-avoiding \`a-trous wavelet denoiser~\cite{Dammertz2010} runs
+on the finished image with three progressive passes. Filter taps are
+weighted by colour similarity, guide normals, guide depth, and a
+luminance-scaled variance estimate; guides record the first diffuse
+surface each camera path reaches (albedo, shading normal, depth), so
+glass and water in front are looked through.
+
+\section{Visual Results}
+
+Figure~\ref{fig:greenhouse} shows the current headline render
+(960$\times$540, 288 samples per pixel, about 47 minutes on 24
+threads): a conservatory with an irregular man-made pond (rippled
+dielectric water, submerged rockwork, veined lily pads and lotus
+flowers), a bronze statue with a clearcoat finish as the centrepiece,
+a walkway of irregular flagstones with per-slab granite variation,
+and a dense planted interior visible through glazing under a
+frame-shadow sun pattern. Figure~\ref{fig:volume} shows the
+inhomogeneous volume test with volumetric emission.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/greenhouse_final.jpg}
+\caption{The greenhouse conservatory at 960$\times$540, 288 spp.
+Bronze clearcoat statue on a stone pedestal; rippled pond with
+lily pads; irregular flagstone walkway; frame shadows through the
+roof glazing.}
+\label{fig:greenhouse}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/volume_test.jpg}
+\caption{Inhomogeneous volume with delta tracking and volumetric
+emission (orange glow), rendered against an area light.}
+\label{fig:volume}
+\end{figure}
+
+\section{Remaining Plan}
+
+Validation of the denoiser quality at reduced sample budgets (the
+guide pipeline is implemented; the sample-budget A/B is in progress),
+an optional toon-style rendering pass for presentation variety,
+preparation of the oral-report slide deck and a live render demo,
+and the final individual written report with the source-code
+submission by January 13, 2027.
+
+\section{External Tools}
+
+CMake with MSVC (C++17) builds the renderer and its twelve automated
+test targets. Headless Blender exports the credited Poly Haven models
+to OBJ; Python with Pillow converts source textures into the PPM
+pipeline and prepared the asset packages; Git records the development
+history; this report is typeset with the ACM article class on
+Overleaf. All external assets are CC0 and credited in
+\texttt{assets/ASSET\_CREDITS.md}.
+
+\begin{thebibliography}{9}
+
+\bibitem{Pharr2016}
+M.~Pharr, W.~Jakob, and G.~Humphreys.
+\newblock Physically Based Rendering: From Theory to Implementation
+(3rd ed.).
+\newblock Morgan Kaufmann, 2016.
+
+\bibitem{Walter2007}
+B.~Walter, S.~Marschner, H.~Li, and K.~Torrance.
+\newblock Microfacet models for refraction through rough surfaces.
+\newblock In \emph{EGSR}, 2007.
+
+\bibitem{Schlick1994}
+C.~Schlick.
+\newblock An inexpensive BRDF model for physically-based rendering.
+\newblock Computer Graphics Forum, 13(3), 1994.
+
+\bibitem{Novak2016}
+J.~Nov\'ak, A.~Selle, and W.~Jarosz.
+\newblock Residual ratio tracking for estimating attenuation in
+participating media.
+\newblock ACM TOG 35(4), 2016.
+
+\bibitem{Dammertz2010}
+H.~Dammertz, D.~Sewtz, J.~Hanika, and H.~P.~A.~Lenssch.
+\newblock Edge-avoiding \`a-trous wavelet transform for fast global
+illumination filtering.
+\newblock In \emph{HPG}, 2010.
+
+\bibitem{Kajiya1986}
+J.~T.~Kajiya.
+\newblock The rendering equation.
+\newblock In \emph{SIGGRAPH}, 1986.
+
+\end{thebibliography}
+
+\end{document}
