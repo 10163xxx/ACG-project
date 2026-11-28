@@ -29,8 +29,8 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         s.geometry = make_showcase_scene();
         s.output = OutputPaths::RenderDirectory + "showcase_scene.ppm";
     } else if (request.scene == SceneKind::Greenhouse) {
-        s.width = 640;
-        s.height = 360;
+        s.width = 960;
+        s.height = 540;
         s.samples = 288;
         s.max_depth = 24;
         // Eye-level interior view from the entrance: pulled back and
