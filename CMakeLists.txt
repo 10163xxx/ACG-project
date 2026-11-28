@@ -10,6 +10,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(path_tracer
     src/main.cpp
+    src/scene/greenhouse_scene.cpp
+    src/scene/obj_scene.cpp
+    src/scene/scene_factory.cpp
+    src/scene/showcase_scene.cpp
+    src/scene/test_scene.cpp
 )
 
 target_include_directories(path_tracer PRIVATE
