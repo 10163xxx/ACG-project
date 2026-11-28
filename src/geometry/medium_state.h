@@ -13,12 +13,15 @@ public:
     struct Transition {
         double incident_ior = 1.0;
         double transmitted_ior = 1.0;
+        int incident_channel = -1;
+        int transmitted_channel = -1;
     };
 
     struct ActiveMedium {
         const Hittable* boundary = nullptr;
         double ior = 1.0;
         Vec3 absorption;
+        int dispersion_channel = -1;
     };
 
     double current_ior() const {
@@ -76,6 +79,8 @@ public:
             transition.incident_ior = current_ior();
             transition.transmitted_ior = ior;
 
+            transition.incident_channel = -1;
+
             return true;
         }
 
@@ -90,6 +95,9 @@ public:
             media_.size() > 1
                 ? media_[media_.size() - 2].ior
                 : 1.0;
+
+        transition.incident_channel =
+            media_.back().dispersion_channel;
 
         return true;
     }
@@ -114,7 +122,8 @@ public:
             media_.push_back({
                 hit.medium_boundary,
                 transition.transmitted_ior,
-                hit.material->shadow_absorption_coefficient()
+                hit.material->shadow_absorption_coefficient(),
+                transition.transmitted_channel
             });
 
             return true;

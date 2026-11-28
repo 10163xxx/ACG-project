@@ -56,6 +56,8 @@ The project focuses on physically based light transport, material evaluation, te
 - Volumetric emission: analytic in-medium emission accumulation
 - Volumetric alpha shadow: density-based partial occlusion along
   shadow rays through participating media
+- Chromatic dispersion: per-channel refractive indices with one
+  wavelength tracked per medium traversal
 - Support for rendering scenes assembled from external assets
 
 ### Testing

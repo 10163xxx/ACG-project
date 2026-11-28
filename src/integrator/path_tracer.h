@@ -291,6 +291,9 @@ public:
 
                     scatter_info.transmitted_ior =
                         medium_transition.transmitted_ior;
+
+                    scatter_info.incident_dispersion_channel =
+                        medium_transition.incident_channel;
                 } else {
                     const double same_ior =
                         active_media.empty()
@@ -316,6 +319,9 @@ public:
             if (scatter_info.is_transmission &&
                 hit.material->is_medium_boundary() &&
                 medium_transition_valid) {
+                medium_transition.transmitted_channel =
+                    scatter_info.dispersion_channel;
+
                 if (!active_media.commit_transition(
                         hit,
                         medium_transition)) {

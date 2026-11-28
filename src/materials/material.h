@@ -22,6 +22,14 @@ struct ScatterSampleInfo {
     // next_spread = incoming_spread * scale + add.
     double ray_cone_spread_scale = 1.0;
     double ray_cone_spread_add = 0.0;
+
+    // Chromatic dispersion channel (0=R, 1=G, 2=B) chosen for this
+    // event by a dispersive dielectric; -1 when not dispersive.
+    // PathTracer feeds incident_dispersion_channel in from the
+    // medium state and carries dispersion_channel into the medium
+    // state on commit, so a traversal keeps one wavelength.
+    int incident_dispersion_channel = -1;
+    int dispersion_channel = -1;
 };
 
 class Material {

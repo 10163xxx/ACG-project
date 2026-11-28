@@ -4047,6 +4047,31 @@ HittableList make_greenhouse_scene() {
     add_lily_flower(-2.20, 0.55, 83);
     add_lily_flower(-1.58, 0.22, 97);
 
+    // Dispersive glass prism on the exhibition plinth: a triangular
+    // crown-glass prism beside the anthurium. The strong sun through
+    // the roof glazing splits into rainbow fringes on the stone.
+    auto prism_material = std::make_shared<Dielectric>(
+        1.55,
+        Vec3(0.96, 0.96, 0.95),
+        Vec3(0.0, 0.0, 0.0),
+        Vec3(-0.025, 0.0, 0.025)
+    );
+
+    // A dispersive glass prism stands on the approach lawn: the
+    // non-parallel faces turn the wavelength split into an angular
+    // rainbow on the grass.
+    // Vertex layout matches the trough water mesh: top cap first,
+    // then bottom cap, so the trough's face winding carries over.
+    greenhouse_add_polygon_prism(
+        world,
+        0.38,
+        0.78,
+        0.105,
+        0.42,
+        {0.26, 0.26, 0.26},
+        prism_material
+    );
+
     // Rockery: large mossy boulders massed behind the far rim of
     // the pond, framed by the water from the entrance view.
     add_rock("rock_moss_set_01_rock03", -2.85, -2.15, 1.10, 0.0);

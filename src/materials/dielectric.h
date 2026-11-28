@@ -13,9 +13,11 @@ public:
     explicit Dielectric(
         double index_of_refraction,
         const Vec3& tint = Vec3(1.0, 1.0, 1.0),
-        const Vec3& absorption = Vec3(0.0, 0.0, 0.0)
+        const Vec3& absorption = Vec3(0.0, 0.0, 0.0),
+        const Vec3& dispersion = Vec3(0.0, 0.0, 0.0)
     )
         : ir_(index_of_refraction),
+          dispersion_(dispersion),
           tint_(
               std::clamp(tint.x, 0.0, 1.0),
               std::clamp(tint.y, 0.0, 1.0),
@@ -40,6 +42,14 @@ public:
                 "Absorption coefficients must be finite and non-negative."
             );
         }
+
+        for (double offset : {dispersion_.x, dispersion_.y, dispersion_.z}) {
+            if (!std::isfinite(offset)) {
+                throw std::invalid_argument(
+                    "Dispersion offsets must be finite."
+                );
+            }
+        }
     }
 
     bool scatter(
@@ -59,6 +69,37 @@ public:
         // so transmission tint must not affect the reflected ray.
         attenuation = Vec3(1.0, 1.0, 1.0);
 
+        // Chromatic dispersion: entering the medium draws one
+        // wavelength channel and refracts with that channel's
+        // index; leaving reuses the channel stored in the medium
+        // state, so one traversal keeps a single wavelength. The
+        // transmitted throughput carries the channel mask without
+        // extra weight, which estimates the average of the three
+        // monochromatic images.
+        int channel = info.incident_dispersion_channel;
+
+        const bool dispersive =
+            dispersion_.x != 0.0
+            || dispersion_.y != 0.0
+            || dispersion_.z != 0.0;
+
+        if (dispersive && channel < 0) {
+            const double pick = Random::random_double();
+
+            channel = pick < 1.0 / 3.0
+                ? 0
+                : (pick < 2.0 / 3.0 ? 1 : 2);
+        }
+
+        double channel_ior = ir_;
+
+        if (dispersive && channel >= 0) {
+            channel_ior = ir_ + (
+                channel == 0 ? dispersion_.x
+                    : (channel == 1 ? dispersion_.y
+                                    : dispersion_.z));
+        }
+
         double refraction_ratio;
 
         if (std::isfinite(info.incident_ior) &&
@@ -73,6 +114,18 @@ public:
             refraction_ratio =
                 hit.front_face ? (1.0 / ir_) : ir_;
         }
+
+        // Scale the ratio by the channel's index relative to the
+        // medium's mean index: entering, the transmitted side takes
+        // the channel index; leaving, the incident side already is
+        // the medium.
+        if (dispersive && channel >= 0) {
+            refraction_ratio *= hit.front_face
+                ? (ir_ / channel_ior)
+                : (channel_ior / ir_);
+        }
+
+        info.dispersion_channel = channel;
 
         const Vec3 unit_direction =
             normalize(incoming.direction);
@@ -133,8 +186,16 @@ public:
             info.is_transmission = true;
 
             // Apply tint only when the ray actually enters
-            // or exits the dielectric medium.
+            // or exits the dielectric medium. A dispersive event
+            // masks the throughput to the sampled wavelength.
             attenuation = tint_;
+
+            if (dispersive && channel >= 0) {
+                attenuation = Vec3(
+                    channel == 0 ? tint_.x : 0.0,
+                    channel == 1 ? tint_.y : 0.0,
+                    channel == 2 ? tint_.z : 0.0);
+            }
 
             info.ray_cone_spread_scale =
                 refraction_ratio;
@@ -198,6 +259,7 @@ private:
     double ir_;
     Vec3 tint_;
     Vec3 absorption_;
+    Vec3 dispersion_;
 
     static Vec3 normalize_or_fallback(
         const Vec3& value,
