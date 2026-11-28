@@ -5,10 +5,17 @@ Two-page progress report for Advanced Computer Graphics 2026
 
 ## Compile
 
-1. Create a new project on Overleaf and upload `midterm_report.tex`
-   plus the `figures/` folder (or compile locally with pdfLaTeX;
-   the document uses the `acmart` class, which Overleaf provides).
-2. Compiler: pdfLaTeX.
+Follows the SIGGRAPH author instructions
+(siggraph.org/preparing-your-content/author-instructions/):
+initial submissions are single-column in the `manuscript` style of
+the ACM article template, with author-year citations.
+
+1. Create a new project on Overleaf and upload `midterm_report.tex`,
+   `references.bib` and the `figures/` folder (or compile locally
+   with pdfLaTeX + BibTeX; the `acmart` class is built into
+   Overleaf).
+2. Compile: pdfLaTeX -> BibTeX -> pdfLaTeX x2 (automatic on
+   Overleaf).
 
 ## Before submission
 
