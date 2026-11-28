@@ -36,9 +36,9 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // Eye-level interior view from the entrance: pulled back and
         // widened so the left pond, both planted borders and the deep
         // hall vista share one frame.
-        from = Vec3(0.90, 1.82, 3.62);
-        at = Vec3(-0.42, 1.24, -6.30);
-        fov = 56;
+        from = Vec3(1.10, 1.80, 3.55);
+        at = Vec3(-0.35, 1.22, -4.80);
+        fov = 48;
         s.geometry = make_greenhouse_scene();
         s.output = OutputPaths::RenderDirectory + "greenhouse_scene.ppm";
         s.point_lights.clear();
@@ -56,8 +56,8 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // the highlights. A slight aperture gives photographic DOF
         // with the foreground pond kept near the focal plane.
         s.environment_intensity = 0.68;
-        aperture = 0.018;
-        focus = 5.2;
+        aperture = 0.015;
+        focus = 5.5;
     } else {
         switch (request.test) {
         case TestKind::Mipmap:

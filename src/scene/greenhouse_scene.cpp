@@ -81,9 +81,9 @@ static Vec3 greenhouse_plant_tint(double x, double z, double seed) {
     ) * 43758.5453;
 
     return Vec3(
-        0.88 + 0.22 * (value_a - std::floor(value_a)),
-        0.90 + 0.20 * (value_b - std::floor(value_b)),
-        0.86 + 0.22 * (value_c - std::floor(value_c))
+        0.94 + 0.12 * (value_a - std::floor(value_a)),
+        0.95 + 0.10 * (value_b - std::floor(value_b)),
+        0.93 + 0.12 * (value_c - std::floor(value_c))
     );
 }
 
@@ -2491,27 +2491,6 @@ HittableList make_greenhouse_scene() {
         ));
     }
 
-    // Fine transverse glazing caps create smaller roof-light modules.
-
-    for (int i = 0; i <= 13; ++i) {
-        const double z = 3.82 - 1.164 * i;
-
-        world.add(std::make_shared<Quad>(
-            Vec3(-4.554, 4.105, z),
-            Vec3(4.508, 1.94, 0.0),
-            Vec3(0.0, 0.040, 0.0),
-            iron
-        ));
-
-        world.add(std::make_shared<Quad>(
-            Vec3(0.04, 5.985, z),
-            Vec3(4.508, -1.94, 0.0),
-            Vec3(0.0, -0.040, 0.0),
-            iron
-        ));
-    }
-
-
     // Gable glass fills the triangular wall-to-roof gap at the
     // front and rear ends of the house.
     auto add_gable_triangle = [&](double z) {
@@ -4064,11 +4043,11 @@ HittableList make_greenhouse_scene() {
     // then bottom cap, so the trough's face winding carries over.
     greenhouse_add_polygon_prism(
         world,
-        0.38,
-        0.78,
-        0.105,
-        0.42,
-        {0.26, 0.26, 0.26},
+        2.60,
+        -2.35,
+        0.822,
+        1.10,
+        {0.20, 0.20, 0.20},
         prism_material
     );
 
@@ -4547,28 +4526,6 @@ HittableList make_greenhouse_scene() {
             false
         );
     };
-
-    for (int i = 0; i < 20; ++i) {
-        const double pick = std::sin(i * 12.9898 + 7.7)
-            * 43758.5453;
-
-        const double fraction = pick - std::floor(pick);
-
-        const double leaf_x =
-            -0.60 + 1.20 * std::abs(std::sin(i * 78.233 + 1.3));
-
-        const double leaf_z =
-            3.10 - 4.60 * fraction;
-
-        add_fallen_leaf(
-            leaf_x,
-            0.112 + 0.004 * std::sin(leaf_x * 91.0 + leaf_z),
-            leaf_z,
-            0.07 + 0.05 * fraction,
-            (2.0 * math_utils::PI) * fraction,
-            i % 3
-        );
-    }
 
     // A few leaves blown onto the pond surface.
     add_fallen_leaf(-1.55, 0.0875, 0.05, 0.080, 1.1, 1);
