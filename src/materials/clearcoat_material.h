@@ -47,6 +47,10 @@ public:
         return true;
     }
 
+    Vec3 diffuse_albedo(const HitRecord& hit) const override {
+        return base_material_->diffuse_albedo(hit);
+    }
+
     Vec3 evaluate_bsdf(
         const HitRecord& hit,
         const Vec3& outgoing_direction,

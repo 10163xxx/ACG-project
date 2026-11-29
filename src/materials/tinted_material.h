@@ -36,6 +36,10 @@ public:
         ) * tint_;
     }
 
+    Vec3 diffuse_albedo(const HitRecord& hit) const override {
+        return base_material_->diffuse_albedo(hit) * tint_;
+    }
+
     bool scatter(
         const Ray& incoming,
         const HitRecord& hit,

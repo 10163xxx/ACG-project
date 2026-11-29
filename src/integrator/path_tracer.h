@@ -21,6 +21,16 @@
 #include "integrator/mis.h"
 #include "integrator/direct_lighting.h"
 
+// Auxiliary buffers for denoising, recorded by trace() per sample.
+// They describe the first diffuse surface a camera path reaches, so
+// glass and water in front are looked through.
+struct PathAux {
+    bool has_diffuse = false;
+    Vec3 normal;        // world-space shading normal
+    Vec3 albedo;        // diffuse reflectance of that surface
+    double depth = 0.0; // distance from the camera
+};
+
 class PathTracer {
 public:
     explicit PathTracer(
@@ -52,9 +62,14 @@ public:
         const HittableList& scene_objects,
         const std::vector<PointLight>* point_lights = nullptr,
         const EnvironmentMap* environment = nullptr,
-        const std::vector<std::size_t>* precomputed_light_indices = nullptr
+        const std::vector<std::size_t>* precomputed_light_indices = nullptr,
+        PathAux* aux = nullptr
     ) const {
         Ray ray = initial_ray;
+
+        if (aux != nullptr) {
+            *aux = PathAux();
+        }
 
         Vec3 throughput(1.0, 1.0, 1.0);
         Vec3 radiance(0.0, 0.0, 0.0);
@@ -205,6 +220,16 @@ public:
                         light_pdf,
                         previous_area_light_samples
                     );
+            }
+
+            // Denoiser guides: capture the first diffuse surface.
+            if (aux != nullptr && !aux->has_diffuse
+                    && !hit.is_volume && hit.material != nullptr
+                    && hit.material->supports_direct_lighting()) {
+                aux->has_diffuse = true;
+                aux->normal = hit.get_shading_normal();
+                aux->albedo = hit.material->diffuse_albedo(hit);
+                aux->depth = hit.t;
             }
 
             Vec3 emission_contribution =

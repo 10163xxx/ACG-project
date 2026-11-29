@@ -197,6 +197,15 @@ public:
         return dot(normal, incoming) / PI;
     }
 
+    Vec3 diffuse_albedo(const HitRecord& hit) const override {
+        return texture_->value(
+            hit.u,
+            hit.v,
+            hit.point,
+            make_texture_sample_context(hit)
+        );
+    }
+
     bool supports_direct_lighting() const override {
         return true;
     }

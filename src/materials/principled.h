@@ -360,6 +360,12 @@ public:
             + specular_probability * specular_pdf;
     }
 
+    Vec3 diffuse_albedo(const HitRecord& hit) const override {
+        // Dielectric part of the alloy model: the diffuse lobe is
+        // weighted by one minus the metallic mask.
+        return base_color_ * (1.0 - metallic_at(hit));
+    }
+
     bool supports_direct_lighting() const override {
         return true;
     }

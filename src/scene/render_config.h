@@ -37,4 +37,11 @@ struct RenderSetup {
     // contributions. Tames firefly speckle from rare glossy rays
     // that reach a very bright sky through the glazing; 0 disables.
     double firefly_clamp = 8.0;
+
+    // Edge-avoiding a-trous denoising applied to the finished
+    // image before it is written.
+    bool denoise = true;
+    double denoise_color_sigma = 0.5;
+    double denoise_normal_sigma = 0.35;
+    double denoise_depth_sigma = 0.05;
 };

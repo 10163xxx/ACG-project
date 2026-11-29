@@ -16,6 +16,7 @@
 #include "core/random.h"
 #include "integrator/path_tracer.h"
 #include "materials/environment_map.h"
+#include "output/atrous_denoiser.h"
 #include "output/image.h"
 #include "output/output_paths.h"
 #include "scene/render_config.h"
@@ -196,6 +197,24 @@ int main(int argc, char* argv[]) {
             << "Using " << worker_count
             << " worker threads\n";
 
+        // Denoiser guide buffers: accumulated per pixel over all
+        // samples, describing the first diffuse surface each camera
+        // path reaches (glass and water in front are seen through).
+        AtrousDenoiser::Guides guides;
+        const std::size_t pixel_count =
+            static_cast<std::size_t>(setup.width) * setup.height;
+
+        guides.has_diffuse.assign(pixel_count, 0);
+        guides.normals.assign(pixel_count, Vec3{});
+        guides.albedos.assign(pixel_count, Vec3{});
+        guides.depths.assign(pixel_count, 0.0);
+        guides.variances.assign(pixel_count, 0.0);
+
+        std::vector<Vec3> normal_sums(pixel_count, Vec3{});
+        std::vector<Vec3> albedo_sums(pixel_count, Vec3{});
+        std::vector<double> depth_sums(pixel_count, 0.0);
+        std::vector<int> diffuse_counts(pixel_count, 0);
+
         auto render_worker = [&](unsigned int worker_index) {
             // Each worker owns an independent thread-local RNG state.
             const std::uint64_t seed =
@@ -217,6 +236,21 @@ int main(int argc, char* argv[]) {
                     for (int x = 0; x < setup.width; ++x) {
                         Vec3 color(0.0, 0.0, 0.0);
 
+                        const std::size_t pixel_index =
+                            static_cast<std::size_t>(y) * setup.width
+                            + x;
+
+                        Vec3 normal_sum(0.0, 0.0, 0.0);
+                        Vec3 albedo_sum(0.0, 0.0, 0.0);
+                        double depth_sum = 0.0;
+                        int diffuse_count = 0;
+
+                        // Welford accumulation of the per-sample
+                        // luminance, for the noise variance guide.
+                        double luma_mean = 0.0;
+                        double luma_m2 = 0.0;
+                        int luma_n = 0;
+
                         for (int sample = 0;
                              sample < setup.samples;
                              ++sample) {
@@ -236,14 +270,52 @@ int main(int argc, char* argv[]) {
                                 -1.0 / setup.height
                             );
 
+                            PathAux aux;
+
                             color = color + tracer.trace(
                                 ray,
                                 world,
                                 setup.geometry,
                                 point_lights,
                                 active_environment,
-                                &light_indices
+                                &light_indices,
+                                &aux
                             );
+
+                            if (aux.has_diffuse) {
+                                normal_sum = normal_sum + aux.normal;
+                                albedo_sum = albedo_sum + aux.albedo;
+                                depth_sum += aux.depth;
+                                ++diffuse_count;
+                            }
+
+                            const double sample_luma =
+                                0.299 * color.x
+                                + 0.587 * color.y
+                                + 0.114 * color.z;
+
+                            ++luma_n;
+
+                            const double luma_delta =
+                                sample_luma - luma_mean;
+
+                            luma_mean += luma_delta / luma_n;
+                            luma_m2 +=
+                                luma_delta * (sample_luma - luma_mean);
+                        }
+
+                        if (diffuse_count > 0 && luma_n > 1) {
+                            guides.has_diffuse[pixel_index] = 1;
+                            guides.normals[pixel_index] =
+                                normalize(normal_sum);
+                            guides.albedos[pixel_index] =
+                                albedo_sum / diffuse_count;
+                            guides.depths[pixel_index] =
+                                depth_sum / diffuse_count;
+
+                            // Variance of the pixel mean estimate.
+                            guides.variances[pixel_index] =
+                                luma_m2 / (luma_n - 1) / luma_n;
                         }
 
                         color = color / setup.samples;
@@ -314,6 +386,28 @@ int main(int argc, char* argv[]) {
             ).count();
 
         std::cout << '\n';
+
+        if (setup.denoise) {
+            const auto denoise_start =
+                std::chrono::steady_clock::now();
+
+            AtrousDenoiser denoiser(
+                0.5,
+                setup.denoise_normal_sigma,
+                setup.denoise_depth_sigma);
+
+            denoiser.denoise(image, guides);
+
+            const auto denoise_end =
+                std::chrono::steady_clock::now();
+
+            std::cout
+                << "Denoise time: "
+                << std::chrono::duration<double>(
+                    denoise_end - denoise_start).count()
+                << " seconds"
+                << std::endl;
+        }
 
         image.write_ppm(setup.output);
 

@@ -131,6 +131,12 @@ public:
         return Vec3(0.0, 0.0, 0.0);
     }
 
+    // Representative diffuse reflectance at a surface point, used
+    // by the denoiser as an albedo guide.
+    virtual Vec3 diffuse_albedo(const HitRecord&) const {
+        return Vec3(0.5, 0.5, 0.5);
+    }
+
     // Samples the next ray and reports whether it passes
     // straight through without sampling the underlying BSDF.
     virtual bool scatter(

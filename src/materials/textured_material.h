@@ -25,6 +25,12 @@ public:
         }
     }
 
+    // The texture is the diffuse albedo, so the denoiser guide
+    // sees the full texture detail and can preserve it.
+    Vec3 diffuse_albedo(const HitRecord& hit) const override {
+        return texture_color(hit);
+    }
+
     Vec3 evaluate_bsdf(
         const HitRecord& hit,
         const Vec3& outgoing_direction,
