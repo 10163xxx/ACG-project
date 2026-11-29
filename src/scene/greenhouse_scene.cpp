@@ -2072,8 +2072,11 @@ HittableList make_greenhouse_scene() {
         Vec3(0.185, 0.176, 0.160)
     };
 
+    // Scales tuned so the albedo mottle carries the visible
+    // granite grain: the denoiser preserves albedo detail exactly,
+    // while bump shading gets smoothed by the filter.
     const std::array<double, 4> granite_scale = {
-        5.5, 4.5, 6.5, 5.0
+        9.0, 7.5, 12.0, 8.0
     };
 
     const std::array<Vec3, 3> granite_tints = {
@@ -2091,7 +2094,7 @@ HittableList make_greenhouse_scene() {
                     granite_lo[variant],
                     granite_hi[variant],
                     granite_scale[variant],
-                    2,
+                    3,
                     2026 + variant
                 )
             );

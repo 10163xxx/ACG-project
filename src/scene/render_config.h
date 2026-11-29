@@ -41,7 +41,7 @@ struct RenderSetup {
     // Edge-avoiding a-trous denoising applied to the finished
     // image before it is written.
     bool denoise = true;
-    double denoise_color_sigma = 0.5;
-    double denoise_normal_sigma = 0.35;
-    double denoise_depth_sigma = 0.05;
+    double denoise_color_sigma = 0.4;
+    double denoise_normal_sigma = 0.15;
+    double denoise_depth_sigma = 0.04;
 };

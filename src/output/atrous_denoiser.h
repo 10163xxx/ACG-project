@@ -88,11 +88,13 @@ public:
             }
         }
 
-        // Three a-trous passes with hole distances 1, 2, 4.
+        // Two a-trous passes with hole distances 1, 2: the wider
+        // kernels of further passes also smooth mid-frequency
+        // surface texture (bump shading), which must survive.
         Image current = demodulated;
 
         double step = 1.0;
-        for (int pass = 0; pass < 3; ++pass) {
+        for (int pass = 0; pass < 2; ++pass) {
             Image filtered(width, height);
 
             for (int y = 0; y < height; ++y) {

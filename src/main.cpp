@@ -392,7 +392,7 @@ int main(int argc, char* argv[]) {
                 std::chrono::steady_clock::now();
 
             AtrousDenoiser denoiser(
-                0.5,
+                setup.denoise_color_sigma,
                 setup.denoise_normal_sigma,
                 setup.denoise_depth_sigma);
 
