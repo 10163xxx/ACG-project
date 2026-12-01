@@ -511,6 +511,47 @@ public:
         return bvh_->bounding_box();
     }
 
+    const Triangle& triangle(std::size_t index) const {
+        return *triangles_[index];
+    }
+
+    // Unique per-face materials, for instance decorators that wrap
+    // every material of a shared mesh.
+    std::vector<std::shared_ptr<const Material>> collect_materials() const {
+        std::vector<std::shared_ptr<const Material>> materials;
+
+        materials.reserve(triangles_.size());
+
+        for (const auto& triangle : triangles_) {
+            if (triangle->material()) {
+                materials.push_back(triangle->material());
+            }
+        }
+
+        std::sort(
+            materials.begin(),
+            materials.end(),
+            [](const std::shared_ptr<const Material>& a,
+               const std::shared_ptr<const Material>& b) {
+                return a.get() < b.get();
+            }
+        );
+
+        materials.erase(
+            std::unique(
+                materials.begin(),
+                materials.end(),
+                [](const std::shared_ptr<const Material>& a,
+                   const std::shared_ptr<const Material>& b) {
+                    return a.get() == b.get();
+                }
+            ),
+            materials.end()
+        );
+
+        return materials;
+    }
+
     // Uniformly sample the entire mesh surface by area.
     bool sample_surface(
         double u,

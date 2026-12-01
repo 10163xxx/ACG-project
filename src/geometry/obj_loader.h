@@ -1394,6 +1394,63 @@ public:
         );
     }
 
+    // Load a model once at natural size (as parsed, no scaling or
+    // placement) and share it among all instanced placements of the
+    // same (file, object selection) combination. Scene building is
+    // single-threaded, so a plain static cache is safe. Pairs with
+    // MeshInstance, which positions, scales and tints per placement.
+    struct SharedMesh {
+        std::shared_ptr<const TriangleMesh> mesh;
+        AABB natural_bounds;
+    };
+
+    static SharedMesh load_shared(
+        const std::string& filename,
+        std::shared_ptr<const Material> fallback_material = nullptr,
+        const std::vector<std::string>& object_names = {}
+    ) {
+        static std::map<std::string, SharedMesh> mesh_cache;
+
+        // The key includes the fallback material: the same file can
+        // legitimately be shared-loaded with different fallbacks
+        // (dry bed rocks vs. wet pond rocks use distinct materials),
+        // and those must not share one mesh.
+        std::ostringstream key_stream;
+
+        key_stream << filename
+                   << "|" << fallback_material.get();
+
+        for (const std::string& object_name : object_names) {
+            key_stream << "|" << object_name;
+        }
+
+        const std::string cache_signature = key_stream.str();
+
+        const auto cached = mesh_cache.find(cache_signature);
+
+        if (cached != mesh_cache.end()) {
+            return cached->second;
+        }
+
+        TriangleMesh mesh = load_file(
+            filename,
+            std::move(fallback_material),
+            0.0,
+            Vec3(0.0, 0.0, 0.0),
+            object_names,
+            0.0
+        );
+
+        SharedMesh entry;
+        entry.natural_bounds = mesh.bounding_box();
+        entry.mesh =
+            std::make_shared<const TriangleMesh>(std::move(mesh));
+
+        return mesh_cache
+            .emplace(cache_signature, std::move(entry))
+            .first->second;
+    }
+
     static TriangleMesh load_file(
         const std::string& filename,
         std::shared_ptr<const Material> fallback_material = nullptr,

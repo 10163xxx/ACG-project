@@ -97,6 +97,22 @@ public:
             return false;
         }
 
+        fill_hit_record(ray, t, point, alpha, beta, record);
+
+        return true;
+    }
+
+    // Complete a hit record for a hit at plane point `point` with
+    // quad coordinates (alpha, beta). Shared by hit() and by the
+    // embree acceleration adapter.
+    void fill_hit_record(
+        const Ray& ray,
+        double t,
+        const Vec3& point,
+        double alpha,
+        double beta,
+        HitRecord& record
+    ) const {
         record.t = t;
         record.point = point;
         record.set_face_normal(ray, normal_);
@@ -227,8 +243,6 @@ public:
         }
 
         record.material = material_;
-
-        return true;
     }
 
     AABB bounding_box() const override {
@@ -291,6 +305,10 @@ public:
     double area() const {
         return area_;
     }
+
+    const Vec3& q() const { return q_; }
+    const Vec3& u() const { return u_; }
+    const Vec3& v() const { return v_; }
 
 private:
     Vec3 q_;

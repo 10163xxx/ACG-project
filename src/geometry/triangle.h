@@ -93,6 +93,22 @@ public:
             return false;
         }
 
+        fill_hit_record(ray, t, beta, gamma, record);
+
+        return true;
+    }
+
+    // Complete a hit record for a hit at barycentrics (beta, gamma)
+    // and ray parameter t. Shared by hit() and by the embree
+    // acceleration adapter, which supplies the barycentrics from the
+    // SIMD intersection kernels.
+    void fill_hit_record(
+        const Ray& ray,
+        double t,
+        double beta,
+        double gamma,
+        HitRecord& record
+    ) const {
         const double alpha = 1.0 - beta - gamma;
 
         record.t = t;
@@ -148,8 +164,6 @@ public:
         compute_uv_differentials(ray, record);
 
         record.material = material_;
-
-        return true;
     }
 
     AABB bounding_box() const override {
@@ -247,6 +261,14 @@ public:
 
         return true;
     }
+
+    const std::shared_ptr<const Material>& material() const {
+        return material_;
+    }
+
+    const Vec3& a() const { return a_; }
+    const Vec3& b() const { return b_; }
+    const Vec3& c() const { return c_; }
 
     double area() const {
         return area_;
