@@ -26,3 +26,6 @@ Thumbs.db
 # Blender source projects are kept locally but not committed;
 # only the exported OBJ/MTL/PPM pipeline is tracked.
 assets/*_2k.blend/*_2k.blend
+
+# Course report drafts stay local
+report/
