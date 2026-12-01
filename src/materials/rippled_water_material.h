@@ -79,6 +79,13 @@ public:
         return mapped_normal(hit);
     }
 
+    // The ripple field is visible detail on a non-diffuse surface:
+    // record it as a denoiser guide so filtering keeps the ripple
+    // normals instead of averaging them flat through to the basin.
+    bool wants_denoiser_guide() const override {
+        return true;
+    }
+
     Vec3 evaluate_bsdf(
         const HitRecord& hit,
         const Vec3& outgoing_direction,

@@ -222,10 +222,14 @@ public:
                     );
             }
 
-            // Denoiser guides: capture the first diffuse surface.
+            // Denoiser guides: capture the first diffuse surface, or
+            // a specular surface that carries visible detail (the
+            // rippled pond), so the filter preserves that detail
+            // instead of smoothing it through to what lies behind.
             if (aux != nullptr && !aux->has_diffuse
                     && !hit.is_volume && hit.material != nullptr
-                    && hit.material->supports_direct_lighting()) {
+                    && (hit.material->supports_direct_lighting()
+                        || hit.material->wants_denoiser_guide())) {
                 aux->has_diffuse = true;
                 aux->normal = hit.get_shading_normal();
                 aux->albedo = hit.material->diffuse_albedo(hit);

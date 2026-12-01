@@ -125,6 +125,15 @@ public:
         return false;
     }
 
+    // True for surfaces that carry visible shading detail even though
+    // they are not diffuse (rippled water is the motivating case).
+    // The denoiser records such surfaces as guide pixels so the
+    // a-trous filter stops at their detail boundaries instead of
+    // smoothing them through to whatever lies behind.
+    virtual bool wants_denoiser_guide() const {
+        return false;
+    }
+
     // Emitted radiance per unit length from within a participating
     // medium governed by this material (volumetric emission).
     virtual Vec3 volumetric_emission() const {
