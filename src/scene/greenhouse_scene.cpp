@@ -1,7 +1,10 @@
 #include "scene/greenhouse_scene.h"
 
+#include <algorithm>
+
 #include "geometry/hittable_list.h"
 #include "geometry/mesh.h"
+#include "geometry/mesh_instance.h"
 #include "geometry/obj_loader.h"
 #include "geometry/quad.h"
 #include "geometry/sphere.h"
@@ -87,27 +90,176 @@ static Vec3 greenhouse_plant_tint(double x, double z, double seed) {
     );
 }
 
-static TriangleMesh greenhouse_load_plant_obj(
+// Load an imported model as a MeshInstance: the triangle list and
+// its BVH are parsed and built once per (file, object selection)
+// and shared among every placement, instead of duplicating them per
+// instance. The scale / fit / bounds semantics replicate what the
+// loader used to bake into each mesh.
+static std::shared_ptr<Hittable> greenhouse_load_plant_obj(
     const std::string& filename,
     std::shared_ptr<const Material> fallback_material,
     double target_height,
     const Vec3& base_position,
     const std::vector<std::string>& object_names = {},
     double target_width = 0.0,
-    const Vec3& tint = Vec3(1.0, 1.0, 1.0)
+    const Vec3& tint = Vec3(1.0, 1.0, 1.0),
+    double minimum_y = 0.0
 ) {
-    TriangleMesh mesh = ObjLoader::load_file(
-        filename,
-        std::move(fallback_material),
-        target_height,
-        base_position,
-        object_names,
-        target_width,
-        &greenhouse_plant_bounds(),
-        tint
+    // Submerged rocks legitimately sit below the floor plane; the
+    // caller lowers the allowed base for them.
+    AABB allowed = greenhouse_plant_bounds();
+
+    if (minimum_y < allowed.minimum.y) {
+        allowed.minimum.y = minimum_y;
+    }
+
+    if (!std::isfinite(target_height) || target_height < 0.0 ||
+        !std::isfinite(target_width) || target_width < 0.0 ||
+        (target_height > 0.0 && target_width > 0.0)) {
+        throw std::invalid_argument(
+            "Plant target dimensions must be valid: specify either "
+            "height or width."
+        );
+    }
+
+    if (base_position.y < allowed.minimum.y ||
+        base_position.y >= allowed.maximum.y) {
+        throw std::runtime_error(
+            "OBJ base position is outside the allowed vertical range: ("
+            + std::to_string(base_position.x) + ", "
+            + std::to_string(base_position.y) + ", "
+            + std::to_string(base_position.z) + ")"
+        );
+    }
+
+    const ObjLoader::SharedMesh& shared =
+        ObjLoader::load_shared(filename, fallback_material, object_names);
+
+    const AABB& natural = shared.natural_bounds;
+
+    const double source_width =
+        natural.maximum.x - natural.minimum.x;
+
+    const double source_height =
+        natural.maximum.y - natural.minimum.y;
+
+    const double source_depth =
+        natural.maximum.z - natural.minimum.z;
+
+    double scale = target_width > 0.0
+        ? target_width / source_width
+        : target_height / source_height;
+
+    const Vec3 allowed_extent = allowed.maximum - allowed.minimum;
+    const double available_height = allowed.maximum.y - base_position.y;
+
+    if (source_width > 1e-8) {
+        scale = std::min(scale, allowed_extent.x / source_width);
+    }
+
+    if (source_depth > 1e-8) {
+        scale = std::min(scale, allowed_extent.z / source_depth);
+    }
+
+    if (source_height > 1e-8) {
+        scale = std::min(scale, available_height / source_height);
+    }
+
+    if (!std::isfinite(scale) || scale <= 0.0) {
+        throw std::runtime_error(
+            "OBJ model cannot fit inside the allowed bounds: "
+            + filename
+        );
+    }
+
+    const double half_width = 0.5 * source_width * scale;
+    const double half_depth = 0.5 * source_depth * scale;
+
+    const double fitted_center_x = std::clamp(
+        base_position.x,
+        allowed.minimum.x + half_width,
+        allowed.maximum.x - half_width
     );
 
-    return mesh;
+    const double fitted_center_z = std::clamp(
+        base_position.z,
+        allowed.minimum.z + half_depth,
+        allowed.maximum.z - half_depth
+    );
+
+    const Vec3 translation(
+        fitted_center_x
+            - 0.5 * (natural.minimum.x + natural.maximum.x) * scale,
+        base_position.y - natural.minimum.y * scale,
+        fitted_center_z
+            - 0.5 * (natural.minimum.z + natural.maximum.z) * scale
+    );
+
+    const AABB placed(
+        natural.minimum * scale + translation,
+        natural.maximum * scale + translation
+    );
+
+    constexpr double BOUNDS_EPSILON = 1e-8;
+
+    if (placed.minimum.x < allowed.minimum.x - BOUNDS_EPSILON ||
+        placed.minimum.y < allowed.minimum.y - BOUNDS_EPSILON ||
+        placed.minimum.z < allowed.minimum.z - BOUNDS_EPSILON ||
+        placed.maximum.x > allowed.maximum.x + BOUNDS_EPSILON ||
+        placed.maximum.y > allowed.maximum.y + BOUNDS_EPSILON ||
+        placed.maximum.z > allowed.maximum.z + BOUNDS_EPSILON) {
+        throw std::runtime_error(
+            "OBJ model remains outside the allowed bounds after "
+            "fitting: " + filename
+        );
+    }
+
+    return std::make_shared<MeshInstance>(
+        shared.mesh,
+        translation,
+        scale,
+        tint
+    );
+}
+
+// Exterior placements (island trees, approach shrubs) live outside
+// the interior bounds and skip the fit validation.
+static std::shared_ptr<Hittable> greenhouse_load_exterior_obj(
+    const std::string& filename,
+    std::shared_ptr<const Material> fallback_material,
+    double target_height,
+    const Vec3& base_position,
+    const std::vector<std::string>& object_names = {},
+    double target_width = 0.0
+) {
+    const ObjLoader::SharedMesh& shared =
+        ObjLoader::load_shared(filename, fallback_material, object_names);
+
+    const AABB& natural = shared.natural_bounds;
+
+    const double source_width =
+        natural.maximum.x - natural.minimum.x;
+
+    const double source_height =
+        natural.maximum.y - natural.minimum.y;
+
+    const double scale = target_width > 0.0
+        ? target_width / source_width
+        : target_height / source_height;
+
+    const Vec3 translation(
+        base_position.x
+            - 0.5 * (natural.minimum.x + natural.maximum.x) * scale,
+        base_position.y - natural.minimum.y * scale,
+        base_position.z
+            - 0.5 * (natural.minimum.z + natural.maximum.z) * scale
+    );
+
+    return std::make_shared<MeshInstance>(
+        shared.mesh,
+        translation,
+        scale
+    );
 }
 
 static void greenhouse_box(
@@ -1290,6 +1442,304 @@ static void greenhouse_add_polygon_ring(
     ));
 }
 
+// Bed soil surface with the pond excavated out of it. The inner
+// boundary parallels the pond polygon just outside the liner; the
+// outer boundary is the bed outline, so the pond sits in a real
+// depression instead of a water slab resting on the soil quads.
+//
+// The two boundary loops have different vertex counts (the outer
+// loop also samples the outline corners, which straight chords
+// would otherwise cut across and leave uncovered bed slivers), so
+// the top face is triangulated by merging the loops in angular
+// order: each step emits one triangle advancing whichever loop
+// comes next in angle.
+static void greenhouse_add_soil_ring_with_hole(
+    HittableList& world,
+    double center_x,
+    double center_z,
+    const std::vector<double>& pond_radii,
+    double hole_offset,
+    const std::vector<Vec3>& outline,
+    double y_top,
+    double y_bottom,
+    const std::shared_ptr<const Material>& material
+) {
+    const std::size_t sides = pond_radii.size();
+
+    constexpr double TWO_PI = 2.0 * math_utils::PI;
+
+    // Radial distance from the pond center to the bed outline along
+    // a direction. The outline must contain the center.
+    const auto outline_radius_at = [&](double angle) {
+        const double dx = std::cos(angle);
+        const double dz = std::sin(angle);
+
+        double best = 0.0;
+
+        for (std::size_t i = 0; i < outline.size(); ++i) {
+            const Vec3& a = outline[i];
+            const Vec3& b = outline[(i + 1) % outline.size()];
+
+            // Ray (center + t * d) against segment a -> b in XZ.
+            const double ex = b.x - a.x;
+            const double ez = b.z - a.z;
+            const double wx = a.x - center_x;
+            const double wz = a.z - center_z;
+
+            const double denominator = dx * ez - dz * ex;
+
+            if (std::abs(denominator) < 1e-12) {
+                continue;
+            }
+
+            const double t = (wx * ez - wz * ex) / denominator;
+
+            if (t <= best) {
+                continue;
+            }
+
+            const double s = (wx * dz - wz * dx) / denominator;
+
+            if (s < 0.0 || s > 1.0) {
+                continue;
+            }
+
+            best = t;
+        }
+
+        return best;
+    };
+
+    // Pond radius at an arbitrary angle, linearly interpolated
+    // between the polygon vertices like the pond mesh itself.
+    const auto pond_radius_at = [&](double angle) {
+        const double a = angle
+            - std::floor(angle / TWO_PI) * TWO_PI;
+
+        const double step = TWO_PI
+            / static_cast<double>(sides);
+
+        const std::size_t k = static_cast<std::size_t>(a / step)
+            % sides;
+
+        const double t = (a - static_cast<double>(k) * step)
+            / step;
+
+        return pond_radii[k] * (1.0 - t)
+            + pond_radii[(k + 1) % sides] * t;
+    };
+
+    // Outer loop samples: three points between each pair of pond
+    // angles (offset so they never coincide with them) plus the
+    // exact outline corners.
+    std::vector<double> outer_angles;
+
+    outer_angles.reserve(outline.size() + 3 * sides);
+
+    for (const Vec3& corner : outline) {
+        const double angle = std::atan2(
+            corner.z - center_z,
+            corner.x - center_x
+        );
+
+        outer_angles.push_back(
+            angle - std::floor(angle / TWO_PI) * TWO_PI);
+    }
+
+    for (std::size_t k = 0; k < sides; ++k) {
+        for (std::size_t j = 0; j < 3; ++j) {
+            outer_angles.push_back(
+                TWO_PI
+                * (static_cast<double>(k)
+                   + (static_cast<double>(j) + 0.5) / 3.0)
+                / static_cast<double>(sides));
+        }
+    }
+
+    std::sort(outer_angles.begin(), outer_angles.end());
+
+    // Vertex layout: inner top ring, outer top ring, inner bottom
+    // ring, outer bottom ring. World-planar UVs keep the soil bump
+    // working on the new surface.
+    std::vector<Vec3> vertices;
+    std::vector<Vec3> texcoords;
+    std::vector<TriangleMesh::Face> faces;
+    std::vector<TriangleMesh::FaceUV> face_texcoords;
+    std::vector<bool> face_has_uv;
+
+    const auto add_vertex = [&](const Vec3& position) {
+        texcoords.emplace_back(
+            position.x * 2.5,
+            position.z * 2.5,
+            0.0
+        );
+
+        vertices.push_back(position);
+    };
+
+    const auto add_face = [&](std::size_t a,
+                              std::size_t b,
+                              std::size_t c) {
+        const TriangleMesh::Face face = {a, b, c};
+
+        faces.push_back(face);
+        face_texcoords.push_back(face);
+        face_has_uv.push_back(true);
+    };
+
+    std::vector<std::size_t> inner_top;
+    std::vector<std::size_t> outer_top;
+
+    for (std::size_t k = 0; k < sides; ++k) {
+        const double angle =
+            TWO_PI * static_cast<double>(k)
+            / static_cast<double>(sides);
+
+        const double radius =
+            pond_radius_at(angle) + hole_offset;
+
+        add_vertex(Vec3(
+            center_x + std::cos(angle) * radius,
+            y_top,
+            center_z + std::sin(angle) * radius
+        ));
+
+        inner_top.push_back(vertices.size() - 1);
+    }
+
+    for (double angle : outer_angles) {
+        const double radius = outline_radius_at(angle);
+
+        if (radius <= 0.0) {
+            throw std::runtime_error(
+                "Pond bed outline does not contain the pond."
+            );
+        }
+
+        add_vertex(Vec3(
+            center_x + std::cos(angle) * radius,
+            y_top,
+            center_z + std::sin(angle) * radius
+        ));
+
+        outer_top.push_back(vertices.size() - 1);
+    }
+
+    // Bottom rings duplicate the top rings at y_bottom for the
+    // skirt walls. The bases account for both top rings already
+    // occupying the front of the vertex list.
+    for (std::size_t index : inner_top) {
+        add_vertex(Vec3(
+            vertices[index].x, y_bottom, vertices[index].z));
+    }
+
+    const std::size_t inner_bottom_base =
+        inner_top.size() + outer_top.size();
+
+    for (std::size_t index : outer_top) {
+        add_vertex(Vec3(
+            vertices[index].x, y_bottom, vertices[index].z));
+    }
+
+    const std::size_t outer_bottom_base =
+        inner_bottom_base + inner_top.size();
+
+    // Angular merge of the two top loops into an annulus fan.
+    struct Event {
+        double angle;
+        bool from_inner;
+        std::size_t index;
+    };
+
+    std::vector<Event> events;
+    events.reserve(inner_top.size() + outer_top.size());
+
+    for (std::size_t k = 0; k < sides; ++k) {
+        events.push_back({
+            TWO_PI * static_cast<double>(k)
+                / static_cast<double>(sides),
+            true,
+            k
+        });
+    }
+
+    for (std::size_t k = 0; k < outer_top.size(); ++k) {
+        events.push_back({outer_angles[k], false, k});
+    }
+
+    std::sort(events.begin(), events.end(),
+        [](const Event& a, const Event& b) {
+            return a.angle < b.angle;
+        });
+
+    // Start from the last vertices of each loop so the first event
+    // triangle wraps across the 2*pi boundary.
+    std::size_t current_inner = inner_top.size() - 1;
+    std::size_t current_outer = outer_top.size() - 1;
+
+    for (const Event& event : events) {
+        if (event.from_inner) {
+            add_face(
+                inner_top[current_inner],
+                outer_top[current_outer],
+                inner_top[event.index]
+            );
+
+            current_inner = event.index;
+        } else {
+            add_face(
+                inner_top[current_inner],
+                outer_top[current_outer],
+                outer_top[event.index]
+            );
+
+            current_outer = event.index;
+        }
+    }
+
+    // Inner skirt: the bank rising from the liner to the soil top.
+    for (std::size_t k = 0; k < inner_top.size(); ++k) {
+        const std::size_t next = (k + 1) % inner_top.size();
+
+        add_face(
+            inner_top[k],
+            inner_bottom_base + k,
+            inner_bottom_base + next
+        );
+
+        add_face(
+            inner_top[k],
+            inner_bottom_base + next,
+            inner_top[next]
+        );
+    }
+
+    // Outer skirt along the bed outline, buried against the curb.
+    for (std::size_t k = 0; k < outer_top.size(); ++k) {
+        const std::size_t next = (k + 1) % outer_top.size();
+
+        add_face(
+            outer_top[k],
+            outer_top[next],
+            outer_bottom_base + next
+        );
+
+        add_face(
+            outer_top[k],
+            outer_bottom_base + next,
+            outer_bottom_base + k
+        );
+    }
+
+    world.add(std::make_shared<TriangleMesh>(
+        vertices,
+        faces,
+        material,
+        texcoords,
+        face_texcoords,
+        face_has_uv
+    ));
+}
 // Fan disc with per-vertex radii: pond basin and lily pads.
 static void greenhouse_add_polygon_disc(
     HittableList& world,
@@ -2145,8 +2595,29 @@ HittableList make_greenhouse_scene() {
         Vec3(0.82, 0.92, 0.87)
     );
 
+    // The concrete floor is a single slab at y = 0. The pond is dug
+    // BELOW that level, so the slab is laid as four pieces around
+    // the pond's excavation rectangle -- otherwise the slab roofs
+    // over the depression and the water, pads and basin all
+    // disappear under pale concrete.
+    // Excavation rectangle: x in [-3.55, -1.15], z in [-1.25, 1.25].
+    // All pieces keep the original winding (+x, then -z) so the
+    // bump parameterization stays consistent across the seams.
     world.add(std::make_shared<Quad>(
-        Vec3(-4.6, 0, 4), Vec3(9.2, 0, 0), Vec3(0, 0, -15.5), floor));
+        Vec3(-4.6, 0, 4.0), Vec3(9.2, 0, 0), Vec3(0, 0, -2.75),
+        floor));
+
+    world.add(std::make_shared<Quad>(
+        Vec3(-4.6, 0, -1.25), Vec3(9.2, 0, 0), Vec3(0, 0, -10.25),
+        floor));
+
+    world.add(std::make_shared<Quad>(
+        Vec3(-4.6, 0, 1.25), Vec3(1.05, 0, 0), Vec3(0, 0, -2.5),
+        floor));
+
+    world.add(std::make_shared<Quad>(
+        Vec3(-1.15, 0, 1.25), Vec3(5.75, 0, 0), Vec3(0, 0, -2.5),
+        floor));
 
     greenhouse_add_stone_slab_path(
         world,
@@ -2258,19 +2729,13 @@ HittableList make_greenhouse_scene() {
         double z,
         double height
     ) {
-        TriangleMesh plant = ObjLoader::load_file(
+        world.add(greenhouse_load_exterior_obj(
             "assets/shrub_01_2k.blend/shrub_01_2k.obj",
             exterior_foliage,
             height,
             Vec3(x, 0.0, z),
             { "shrub_01_" + variant + "_LOD0" }
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     const auto add_exterior_model = [&](
@@ -2280,20 +2745,14 @@ HittableList make_greenhouse_scene() {
         double height,
         double width
     ) {
-        TriangleMesh plant = ObjLoader::load_file(
+        world.add(greenhouse_load_exterior_obj(
             path,
             exterior_foliage,
             height,
             Vec3(x, 0.0, z),
             {},
             width
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     // Left of the conservatory.
@@ -2594,19 +3053,13 @@ HittableList make_greenhouse_scene() {
         );
 
     // Anthurium: the main botanical subject on the exhibition plinth.
-    TriangleMesh anthurium = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/anthurium_botany_01_2k.blend/"
         "anthurium_botany_01_2k.obj",
         anthurium_fallback,
         2.35,
         Vec3(2.185, 0.82, -2.70)
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(anthurium)
-        )
-    );
+    ));
 
     auto fern_soil = std::make_shared<Lambertian>(
         Vec3(0.075, 0.052, 0.028)
@@ -2620,7 +3073,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh fern = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/fern_02_2k.blend/fern_02_2k.obj",
             fern_fallback,
             height,
@@ -2628,13 +3081,7 @@ HittableList make_greenhouse_scene() {
             {},
             0.0,
             greenhouse_plant_tint(x, z, height)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(fern)
-            )
-        );
+        ));
     };
 
     // A few taller ferns anchor the bed openings.
@@ -2649,18 +3096,12 @@ HittableList make_greenhouse_scene() {
             0.52
         );
 
-    TriangleMesh monstera = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/potted-split-leaf-monstera.obj",
         monstera_fallback,
         1.55,
         Vec3(2.70, 0.0, 1.55)
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(monstera)
-        )
-    );
+    ));
 
     // Background Pachira: a single tall focal silhouette.
     auto pachira_fallback =
@@ -2696,7 +3137,7 @@ HittableList make_greenhouse_scene() {
         fern_soil
     ));
 
-    TriangleMesh pachira = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/pachira_aquatica_01_2k.blend/"
         "pachira_aquatica_01_2k.obj",
         pachira_fallback,
@@ -2706,13 +3147,7 @@ HittableList make_greenhouse_scene() {
             "pachira_aquatica_01_bark_d",
             "pachira_aquatica_01_leaves_d"
         }
-    );
-    
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(pachira)
-        )
-    );
+    ));
 
     // Dense rear understory: overlapping low shrub clusters.
     auto shrub_fallback =
@@ -2728,20 +3163,14 @@ HittableList make_greenhouse_scene() {
         double z,
         double width
     ) {
-        TriangleMesh shrub = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             path,
             shrub_fallback,
             0.0,
             Vec3(x, 0.0, z),
             {},
             width
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(shrub)
-            )
-        );
+        ));
     };
 
     // Rear understory is arranged as an irregular, overlapping mass.
@@ -2791,7 +3220,7 @@ HittableList make_greenhouse_scene() {
         );
 
     auto add_calathea = [&](double x, double z, double base_y) {
-        TriangleMesh calathea = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/calathea_orbifolia_01_2k.blend/"
             "calathea_orbifolia_01_2k.obj",
             calathea_fallback,
@@ -2806,13 +3235,7 @@ HittableList make_greenhouse_scene() {
             },
             1.25,
             greenhouse_plant_tint(x, z, 7.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(calathea)
-            )
-        );
+        ));
     };
 
     // Broad-leaved calatheas grow straight out of the beds and
@@ -3028,23 +3451,17 @@ HittableList make_greenhouse_scene() {
     // Specimen 1: young tree fern in a deep pot.
     add_bench_specimen_pot(-3.02, 1.85, 0.13, 0.175, 0.25);
 
-    TriangleMesh bench_fern_a = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/fern_02_2k.blend/fern_02_2k.obj",
         fern_fallback,
         0.52,
         Vec3(-3.02, BENCH_TOP_Y + 0.24, 1.85)
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(bench_fern_a)
-        )
-    );
+    ));
 
     // Specimen 2: calathea with broad ornamental leaves.
     add_bench_specimen_pot(-2.50, 2.35, 0.155, 0.20, 0.27);
 
-    TriangleMesh bench_calathea = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/calathea_orbifolia_01_2k.blend/"
         "calathea_orbifolia_01_2k.obj",
         calathea_fallback,
@@ -3058,29 +3475,17 @@ HittableList make_greenhouse_scene() {
             "calathea_orbifolia_01_e"
         },
         0.55
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(bench_calathea)
-        )
-    );
+    ));
 
     // Specimen 3: compact fern.
     add_bench_specimen_pot(-2.90, 2.90, 0.125, 0.165, 0.23);
 
-    TriangleMesh bench_fern_b = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/fern_02_2k.blend/fern_02_2k.obj",
         fern_fallback,
         0.44,
         Vec3(-2.90, BENCH_TOP_Y + 0.22, 2.90)
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(bench_fern_b)
-        )
-    );
+    ));
 
     // Naturalistic rear planting bed.
     // The bed edge wanders instead of running straight, and the
@@ -3173,18 +3578,12 @@ HittableList make_greenhouse_scene() {
 
     // Low ferns knit the shrubs together at ground level.
     const auto add_bed_fern = [&](double x, double z, double height) {
-        TriangleMesh bed_fern = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/fern_02_2k.blend/fern_02_2k.obj",
             fern_fallback,
             height,
             Vec3(x, 0.02, z)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(bed_fern)
-            )
-        );
+        ));
     };
 
     add_bed_fern(-3.15, -6.90, 0.55);
@@ -3198,24 +3597,31 @@ HittableList make_greenhouse_scene() {
 
     // Interior water features and stone dressing.
     // Water is a closed dielectric volume so refraction, Fresnel
-    // reflections and absorption all behave like real water.
+    // reflections and absorption all behave like real water. The
+    // absorption is strong enough that the deep centre (about 45 cm
+    // of round-trip path) falls to a dark teal while the shallow
+    // margins stay nearly clear -- the classic pond depth gradient.
     auto water_surface = std::make_shared<Dielectric>(
         1.33,
-        Vec3(0.86, 0.95, 0.91),
-        Vec3(0.9, 0.25, 0.15)
+        Vec3(0.90, 0.97, 0.94),
+        Vec3(2.10, 0.62, 0.36)
     );
 
     // The open pond gets wind-ruffled water: two slow swells plus
     // four chop waves perturb the surface normal, so reflections and
-    // refractions break up like a real pond. The cistern and trough
-    // keep still water on purpose.
+    // refractions break up like a real pond. The slope budget is
+    // deliberately moderate: steeper chop tilts too many normals
+    // into grazing incidence, where Fresnel spikes and the bright
+    // sky behind the roof glass turns the surface into clamped
+    // white patches instead of a dark mirror with sparse glints.
+    // The cistern and trough keep still water on purpose.
     std::vector<RippledWaterMaterial::Wave> pond_waves = {
         {Vec3(1.0, 0.0, 0.30), 0.90, 0.034, 0.8},
-        {Vec3(-0.55, 0.0, 0.90), 0.55, 0.020, 2.1},
-        {Vec3(0.95, 0.0, -0.55), 0.34, 0.0120, 4.2},
-        {Vec3(-0.30, 0.0, -1.0), 0.21, 0.0065, 1.3},
-        {Vec3(1.0, 0.0, 0.10), 0.13, 0.0034, 5.4},
-        {Vec3(-0.80, 0.0, 0.60), 0.08, 0.0018, 3.0}
+        {Vec3(-0.55, 0.0, 0.90), 0.55, 0.022, 2.1},
+        {Vec3(0.95, 0.0, -0.55), 0.34, 0.012, 4.2},
+        {Vec3(-0.30, 0.0, -1.0), 0.21, 0.0060, 1.3},
+        {Vec3(1.0, 0.0, 0.10), 0.13, 0.0030, 5.4},
+        {Vec3(-0.80, 0.0, 0.60), 0.085, 0.0020, 3.0}
     };
 
     auto pond_water = std::make_shared<RippledWaterMaterial>(
@@ -3224,19 +3630,75 @@ HittableList make_greenhouse_scene() {
         1.0
     );
 
-    // Pond basin: dark sandy sediment mottled with silt. A darker
-    // bottom keeps the sky sheen from washing the surface out, so
-    // the pads and stones read against the water.
-    // Pond basin: dark silt speckled with lighter sediment. A dark
-    // bottom keeps the Fresnel reflection reading on the surface,
-    // while the speckle stays visible through the clear water.
+    // Wet granite for the pond kerb: much darker than the dry bed
+    // stone. Sunlit kerb tops used to blow out to white while shaded
+    // ones fell to black, reading as a black-and-white band around
+    // the waterline; darker, slightly glossier stone keeps both in
+    // range and reads as wet rock at the water's edge. Three tones
+    // picked per stone keep the rim from reading as one extruded
+    // cobble band.
+    auto pond_kerb = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.155, 0.150, 0.140),
+            0.0,
+            0.55
+        ),
+        stone_bump_texture,
+        0.3
+    );
+
+    auto pond_kerb_b = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.115, 0.108, 0.100),
+            0.0,
+            0.50
+        ),
+        stone_bump_texture,
+        0.3
+    );
+
+    auto pond_kerb_c = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.205, 0.200, 0.190),
+            0.0,
+            0.60
+        ),
+        stone_bump_texture,
+        0.3
+    );
+
+    // Pond levels: the water surface sits just below the surrounding
+    // bed soil (y = 0.012) so the pond reads as dug into the bed,
+    // with the floor low enough for the absorption tint to build a
+    // depth gradient from the clear margins to the dark center.
+    constexpr double POND_WATER_TOP = -0.005;
+    constexpr double POND_WATER_BOTTOM = -0.220;
+    constexpr double POND_SOIL_TOP = 0.013;
+    constexpr double POND_FLOOR_Y = -0.228;
+
+    // Pond basin: dark silt with strong lighter sand patches. The
+    // patchiness has to survive the water tint, so the contrast is
+    // much higher than a dry bed would need.
     auto basin_floor = std::make_shared<Lambertian>(
         std::make_shared<PerlinNoiseTexture>(
             Vec3(0.030, 0.028, 0.024),
-            Vec3(0.135, 0.120, 0.095),
-            4.0,
-            2,
+            Vec3(0.200, 0.175, 0.135),
+            2.5,
+            3,
             4171
+        )
+    );
+
+    // Shallow shelf: lighter sandy sediment ringing the basin just
+    // under the waterline, so the margins show the bottom through a
+    // few centimetres of clear water while the centre drops away.
+    auto shelf_sediment = std::make_shared<Lambertian>(
+        std::make_shared<PerlinNoiseTexture>(
+            Vec3(0.075, 0.065, 0.050),
+            Vec3(0.280, 0.240, 0.180),
+            3.0,
+            2,
+            4297
         )
     );
 
@@ -3272,20 +3734,14 @@ HittableList make_greenhouse_scene() {
         double width,
         double base_y
     ) {
-        TriangleMesh rock = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/rock_moss_set_01_2k.blend/rock_moss_set_01_2k.obj",
             rock_fallback,
             0.0,
             Vec3(x, base_y, z),
             { rock_name },
             width
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(rock)
-            )
-        );
+        ));
     };
 
     add_rock("rock_moss_set_01_rock03", -1.10, 2.45, 0.50, 0.0);
@@ -3303,7 +3759,7 @@ HittableList make_greenhouse_scene() {
         double z,
         double size
     ) {
-        TriangleMesh clump = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/moss_01_2k.blend/moss_01_2k.obj",
             moss_fallback,
             size,
@@ -3311,13 +3767,7 @@ HittableList make_greenhouse_scene() {
             { clump_name },
             0.0,
             greenhouse_plant_tint(x, z, size)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(clump)
-            )
-        );
+        ));
     };
 
     // Around the cistern.
@@ -3364,7 +3814,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh plant = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/shrub_01_2k.blend/shrub_01_2k.obj",
             shrub_fallback,
             height,
@@ -3372,13 +3822,7 @@ HittableList make_greenhouse_scene() {
             { "shrub_01_" + variant + "_LOD0" },
             0.0,
             greenhouse_plant_tint(x, z, 13.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     const auto add_shrub02 = [&](
@@ -3388,7 +3832,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh plant = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/shrub_02_2k.blend/shrub_02_2k.obj",
             shrub_fallback,
             height,
@@ -3396,13 +3840,7 @@ HittableList make_greenhouse_scene() {
             { "shrub_02_" + variant + "_LOD0" },
             0.0,
             greenhouse_plant_tint(x, z, 17.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     const auto add_nettle = [&](
@@ -3412,7 +3850,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh plant = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/nettle_plant_2k.blend/nettle_plant_2k.obj",
             shrub_fallback,
             height,
@@ -3420,13 +3858,7 @@ HittableList make_greenhouse_scene() {
             { "nettle_plant_" + variant + "_LOD0" },
             0.0,
             greenhouse_plant_tint(x, z, 23.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     const auto add_weed = [&](
@@ -3436,7 +3868,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh plant = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/weed_plant_02_2k.blend/weed_plant_02_2k.obj",
             shrub_fallback,
             height,
@@ -3444,13 +3876,7 @@ HittableList make_greenhouse_scene() {
             { "weed_plant_02_" + variant + "_LOD0" },
             0.0,
             greenhouse_plant_tint(x, z, 29.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     const auto add_periwinkle = [&](
@@ -3460,7 +3886,7 @@ HittableList make_greenhouse_scene() {
         double height,
         double base_y
     ) {
-        TriangleMesh plant = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/periwinkle_plant_2k.blend/"
             "periwinkle_plant_2k.obj",
             periwinkle_fallback,
@@ -3469,13 +3895,7 @@ HittableList make_greenhouse_scene() {
             { "periwinkle_plant_" + variant + "_LOD0" },
             0.0,
             greenhouse_plant_tint(x, z, 31.0)
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(plant)
-            )
-        );
+        ));
     };
 
     // Rear understory, filled between the established shrubs.
@@ -3495,17 +3915,23 @@ HittableList make_greenhouse_scene() {
     add_shrub01("f", -3.12, -3.80, 0.62, 0.005);
     add_shrub01("g", 3.15, 1.10, 0.70, 0.005);
 
-    // Periwinkle border along the walkway edges.
+    // Periwinkle border along the walkway edges. The pond-side
+    // plants stand in the planting margin between the basin and the
+    // bed curb (one previously sat on the curb itself) and companion
+    // clusters knit the flowers into the bed instead of leaving
+    // isolated dots on the gravel.
     add_periwinkle("01", 1.02, 2.30, 0.44, 0.005);
     add_periwinkle("02", -1.05, 1.90, 0.38, 0.005);
     add_periwinkle("03", 1.08, 0.55, 0.40, 0.005);
-    add_periwinkle("04", -0.98, -0.35, 0.46, 0.005);
+    add_periwinkle("04", -1.20, -0.35, 0.34, 0.005);
     add_periwinkle("05", 1.05, -1.65, 0.38, 0.005);
     add_periwinkle("06", -1.06, -3.35, 0.42, 0.005);
     add_periwinkle("01", 1.02, -3.70, 0.45, 0.005);
     add_periwinkle("02", -1.20, -6.70, 0.42, 0.02);
     add_periwinkle("03", 2.10, -6.72, 0.40, 0.02);
     add_periwinkle("04", -0.85, -5.30, 0.42, 0.005);
+    add_periwinkle("03", -1.24, 0.58, 0.30, 0.005);
+    add_periwinkle("05", -1.22, -0.14, 0.28, 0.005);
 
     // Two flowering pots on the bench lower shelf.
     greenhouse_add_tapered_pot(
@@ -3550,22 +3976,28 @@ HittableList make_greenhouse_scene() {
     // Tropical ground layer: continuous planted beds run along both
     // walls from the rear border up to the entrance corners, so the
     // house reads as jungle growth instead of arranged pots.
+    // Segments overlapped by the pond pass with_soil = false: their
+    // soil comes from the excavated pond ring instead.
     const auto add_side_bed_segment = [&](
         double z0,
         double z1,
         double walkway_edge,
         int side,
-        bool with_curb
+        bool with_curb,
+        bool with_soil,
+        const std::shared_ptr<const Material>& curb_material
     ) {
         const double soil_inner = side * walkway_edge;
         const double soil_outer = side * 4.02;
 
-        world.add(std::make_shared<Quad>(
-            Vec3(soil_inner, 0.012, z1),
-            Vec3(soil_outer - soil_inner, 0.0, 0.0),
-            Vec3(0.0, 0.0, z0 - z1),
-            bed_soil
-        ));
+        if (with_soil) {
+            world.add(std::make_shared<Quad>(
+                Vec3(soil_inner, 0.012, z1),
+                Vec3(soil_outer - soil_inner, 0.0, 0.0),
+                Vec3(0.0, 0.0, z0 - z1),
+                bed_soil
+            ));
+        }
 
         if (with_curb) {
             greenhouse_box(
@@ -3580,40 +4012,51 @@ HittableList make_greenhouse_scene() {
                     0.10,
                     z1
                 ),
-                stone
+                curb_material
             );
         }
     };
 
     // Left wall beds (the display bench backs onto the last strip).
-    add_side_bed_segment(-9.95, -8.05, 1.10, -1, true);
-    add_side_bed_segment(-8.05, -6.45, 1.10, -1, true);
-    add_side_bed_segment(-6.45, -4.45, 1.10, -1, true);
-    add_side_bed_segment(-4.45, -2.45, 1.04, -1, true);
-    add_side_bed_segment(-2.45, -0.45, 1.12, -1, true);
-    add_side_bed_segment(-0.45, 1.25, 1.06, -1, true);
-    add_side_bed_segment(1.25, 3.50, 2.47, -1, false);
+    // The two segments the pond overlaps keep their curbs (in the
+    // darker wet-stone material) but their soil is cut away.
+    add_side_bed_segment(-9.95, -8.05, 1.10, -1, true, true, stone);
+    add_side_bed_segment(-8.05, -6.45, 1.10, -1, true, true, stone);
+    add_side_bed_segment(-6.45, -4.45, 1.10, -1, true, true, stone);
+    add_side_bed_segment(-4.45, -2.45, 1.04, -1, true, true, stone);
+    add_side_bed_segment(
+        -2.45, -0.45, 1.12, -1, true, false, pond_kerb);
+    add_side_bed_segment(
+        -0.45, 1.25, 1.06, -1, true, false, pond_kerb);
+    add_side_bed_segment(1.25, 3.50, 2.47, -1, false, true, stone);
 
     // Right wall beds (the water trough sits inside the bed).
-    add_side_bed_segment(-9.95, -8.05, 1.10, 1, true);
-    add_side_bed_segment(-8.05, -6.45, 1.08, 1, true);
-    add_side_bed_segment(-6.45, -4.45, 1.10, 1, true);
-    add_side_bed_segment(-4.45, -2.45, 1.16, 1, true);
-    add_side_bed_segment(-2.45, -0.45, 1.06, 1, true);
-    add_side_bed_segment(-0.45, 1.55, 1.10, 1, true);
-    add_side_bed_segment(1.55, 3.45, 1.04, 1, true);
+    add_side_bed_segment(-9.95, -8.05, 1.10, 1, true, true, stone);
+    add_side_bed_segment(-8.05, -6.45, 1.08, 1, true, true, stone);
+    add_side_bed_segment(-6.45, -4.45, 1.10, 1, true, true, stone);
+    add_side_bed_segment(-4.45, -2.45, 1.16, 1, true, true, stone);
+    add_side_bed_segment(-2.45, -0.45, 1.06, 1, true, true, stone);
+    add_side_bed_segment(-0.45, 1.55, 1.10, 1, true, true, stone);
+    add_side_bed_segment(1.55, 3.45, 1.04, 1, true, true, stone);
 
-    // Artificial pond: an irregular man-made lake sunk into the
-    // left bed, ringed with stone and dotted with lily pads. The
-    // basin sits slightly back from the walkway so the whole water
-    // surface reads from the entrance view.
+    // Artificial pond: an irregular man-made lake dug into the left
+    // bed, ringed with stone and dotted with lily pads. The basin
+    // sits slightly back from the walkway so the whole water surface
+    // reads from the entrance view.
     constexpr double POND_SCALE = 1.18;
 
     // Sixteen lobes with strong radius variation: the basin reads
-    // as an irregular dug lake rather than a stamped circle.
+    // as an irregular dug lake rather than a stamped circle. The
+    // three lobes nearest the walkway (indices 15, 0 and 1) are
+    // pulled in so the basin stays inside the bed with a planting
+    // margin in front of the bed curb; previously the water ran
+    // under the curb and the surface was clipped to a straight
+    // line. The lobes pointing up- and down-bed (indices 5, 11 and
+    // 12) are trimmed so the excavated hole stays inside the bed
+    // outline for the soil ring to close around it.
     const std::vector<double> pond_base_radii = {
-        0.85, 1.12, 0.90, 0.70, 0.95, 1.20, 1.40, 1.24,
-        1.05, 0.80, 0.95, 1.22, 1.05, 0.82, 0.95, 0.85
+        0.62, 0.80, 0.90, 0.70, 0.95, 1.05, 1.40, 1.24,
+        1.05, 0.80, 0.95, 1.05, 0.97, 0.82, 0.95, 0.68
     };
 
     std::vector<double> pond_radii;
@@ -3639,7 +4082,8 @@ HittableList make_greenhouse_scene() {
 
     // Individual kerb stones set around the waterline instead of a
     // continuous band: size and spacing jitter makes the rim read
-    // as pieced stone edging.
+    // as pieced stone edging. The stones are low and half sunk so
+    // they bridge the soil-to-water step naturally.
     const int kerb_count = 42;
 
     const auto pond_radius_at = [&](double angle) {
@@ -3676,13 +4120,19 @@ HittableList make_greenhouse_scene() {
 
         const double ring_radius =
             pond_radius_at(angle)
-            + (0.05 + 0.09 * fraction);
+            + (0.065 + 0.105 * fraction);
 
         const double stone_radius =
-            0.095 + 0.07 * fraction;
+            0.110 + 0.085 * fraction;
 
         const double stone_height =
-            0.075 + 0.025 * fraction;
+            0.038 + 0.028 * fraction;
+
+        // Pieced-stone variety: three wet-granite tones picked by
+        // the same jitter that sizes the stone.
+        const std::shared_ptr<const Material>& kerb_material =
+            fraction < 0.40 ? pond_kerb
+                : (fraction < 0.75 ? pond_kerb_b : pond_kerb_c);
 
         greenhouse_add_octagon_prism(
             world,
@@ -3691,21 +4141,75 @@ HittableList make_greenhouse_scene() {
             stone_height,
             pond_center_z + std::sin(angle) * ring_radius,
             stone_radius,
-            stone
+            kerb_material
         );
     }
 
+    // Deep basin floor: dark silt well below the waterline, so the
+    // absorption tint builds a depth gradient across the pond.
     greenhouse_add_polygon_disc(
         world,
         pond_center_x,
-        0.03,
+        POND_FLOOR_Y,
         pond_center_z,
-        pond_offset(-0.02 * POND_SCALE),
+        pond_offset(0.026 * POND_SCALE),
         basin_floor
     );
 
-    // Dark liner collar just outside the water edge: reads as the
-    // pond liner and gives the waterline a wet dark band.
+    // Shallow margins: a sediment shelf ringing the basin just under
+    // the waterline. Its inner wall is the drop-off into the deep
+    // centre; seen through the clear margins it gives the pond its
+    // near-shore / deep-water structure.
+    greenhouse_add_polygon_ring(
+        world,
+        pond_center_x,
+        pond_center_z,
+        POND_FLOOR_Y,
+        -0.045,
+        pond_offset(-0.30 * POND_SCALE),
+        pond_offset(0.010 * POND_SCALE),
+        shelf_sediment
+    );
+
+    // Half-submerged pebbles breaking the surface near the rim:
+    // small, but they give the waterline scale and sparkle.
+    world.add(std::make_shared<Sphere>(
+        Vec3(-1.46, -0.030, 0.45), 0.045, stone));
+    world.add(std::make_shared<Sphere>(
+        Vec3(-1.69, -0.034, 0.59), 0.040, pond_kerb_b));
+    world.add(std::make_shared<Sphere>(
+        Vec3(-2.96, -0.038, -0.31), 0.050, stone));
+    world.add(std::make_shared<Sphere>(
+        Vec3(-3.21, -0.036, 0.30), 0.044, pond_kerb));
+
+    // Bed soil with the pond excavated out of it: replaces the soil
+    // quads of the two overlapping bed segments, so the shaft walls
+    // and liner are real geometry instead of the water slab simply
+    // resting on the surface. The hole sits just outside the liner.
+    const std::vector<Vec3> pond_bed_outline = {
+        Vec3(-4.02, 0.0, 1.25),
+        Vec3(-1.06, 0.0, 1.25),
+        Vec3(-1.06, 0.0, -0.45),
+        Vec3(-1.12, 0.0, -0.45),
+        Vec3(-1.12, 0.0, -2.45),
+        Vec3(-4.02, 0.0, -2.45)
+    };
+
+    greenhouse_add_soil_ring_with_hole(
+        world,
+        pond_center_x,
+        pond_center_z,
+        pond_radii,
+        0.024 * POND_SCALE,
+        pond_bed_outline,
+        POND_SOIL_TOP,
+        0.002,
+        bed_soil
+    );
+
+    // Dark liner: runs from below the basin floor up past the soil
+    // level, so the waterline gets a wet dark band and the submerged
+    // shaft wall reads through the clear margins.
     auto pond_liner = std::make_shared<Lambertian>(
         Vec3(0.028, 0.026, 0.024)
     );
@@ -3714,26 +4218,29 @@ HittableList make_greenhouse_scene() {
         world,
         pond_center_x,
         pond_center_z,
-        0.020,
-        0.084,
+        POND_WATER_BOTTOM - 0.005,
+        0.012,
         pond_offset(0.002 * POND_SCALE),
-        pond_offset(0.018 * POND_SCALE),
+        pond_offset(0.020 * POND_SCALE),
         pond_liner
     );
 
+    // Closed water body: refraction, Fresnel reflections and
+    // absorption all behave like real water. The surface sits just
+    // below the soil level.
     greenhouse_add_polygon_prism(
         world,
         pond_center_x,
         pond_center_z,
-        0.02,
-        0.085,
+        POND_WATER_BOTTOM,
+        POND_WATER_TOP,
         pond_radii,
         pond_water
     );
 
     // Rocks in and around the water: imported irregular stones in a
-    // wet dark granite, some fully submerged and some breaking the
-    // surface, so the pond bottom no longer reads as round balls.
+    // wet dark granite, based low in the basin so some sit fully
+    // submerged and some break the surface at the new waterline.
     auto pond_rock_fallback = std::make_shared<PrincipledBSDF>(
         Vec3(0.155, 0.165, 0.155),
         0.0,
@@ -3747,45 +4254,38 @@ HittableList make_greenhouse_scene() {
         double width,
         double base_y
     ) {
-        TriangleMesh rock = greenhouse_load_plant_obj(
+        world.add(greenhouse_load_plant_obj(
             "assets/rock_moss_set_01_2k.blend/rock_moss_set_01_2k.obj",
             pond_rock_fallback,
             0.0,
             Vec3(x, base_y, z),
             { rock_name },
-            width
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(rock)
-            )
-        );
+            width,
+            Vec3(1.0, 1.0, 1.0),
+            -0.30
+        ));
     };
 
     // Boulder island: the imported lichen boulder stands in the
-    // pond itself, half submerged, with smaller wet rocks around it.
-    TriangleMesh pond_boulder = greenhouse_load_plant_obj(
+    // pond itself, based below the waterline, with smaller wet
+    // rocks around it.
+    world.add(greenhouse_load_plant_obj(
         "assets/boulder_01_2k.blend/boulder_01_2k.obj",
         pond_rock_fallback,
         0.0,
-        Vec3(-2.95, 0.00, -0.40),
+        Vec3(-2.95, -0.14, -0.40),
         { "boulder_01_LOD0" },
-        0.75
-    );
+        0.75,
+        Vec3(1.0, 1.0, 1.0),
+        -0.30
+    ));
 
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(pond_boulder)
-        )
-    );
-
-    add_pond_rock("rock_moss_set_01_rock02", -1.35, -0.30, 0.24, 0.020);
-    add_pond_rock("rock_moss_set_01_rock04", -1.52, -0.12, 0.22, 0.020);
-    add_pond_rock("rock_moss_set_01_rock03", -2.24, 0.38, 0.17, 0.025);
-    add_pond_rock("rock_moss_set_01_rock05", -3.15, 0.42, 0.20, 0.020);
-    add_pond_rock("rock_moss_set_01_rock06", -1.92, -0.62, 0.15, 0.030);
-    add_pond_rock("rock_moss_set_01_rock01", -2.42, -0.10, 0.13, 0.030);
+    add_pond_rock("rock_moss_set_01_rock02", -1.48, -0.18, 0.24, -0.140);
+    add_pond_rock("rock_moss_set_01_rock04", -1.55, 0.10, 0.22, -0.150);
+    add_pond_rock("rock_moss_set_01_rock03", -2.24, 0.38, 0.17, -0.170);
+    add_pond_rock("rock_moss_set_01_rock05", -3.15, 0.42, 0.20, -0.150);
+    add_pond_rock("rock_moss_set_01_rock06", -1.92, -0.62, 0.15, -0.160);
+    add_pond_rock("rock_moss_set_01_rock01", -2.42, -0.10, 0.13, -0.170);
 
     // Lily pads float on the pond surface: a generated radial-vein
     // diffuse texture whose luminance also drives a bump map, so the
@@ -3815,57 +4315,108 @@ HittableList make_greenhouse_scene() {
 
     const auto add_lily_pad = [&](double x, double z, double radius) {
         // Multi-layer: waxy clearcoat over the bumped leaf surface.
+        // Three leaf greens crossed with the house plant tint keep
+        // the colonies from reading as one clone.
+        static const std::array<Vec3, 3> pad_tints = {
+            Vec3(1.00, 0.95, 0.88),
+            Vec3(0.84, 0.92, 0.86),
+            Vec3(1.06, 1.03, 0.90)
+        };
+
+        const int pad_seed = static_cast<int>(
+            std::lround((x + 7.0) * 53.0 + (z + 11.0) * 29.0));
+
         auto pad_material = std::make_shared<TintedMaterial>(
             std::make_shared<ClearcoatMaterial>(
                 lily_pad,
                 1.35,
                 0.22
             ),
-            greenhouse_plant_tint(x, z, 47.0)
+            pad_tints[std::abs(pad_seed) % 3]
+                * greenhouse_plant_tint(x, z, 47.0)
         );
 
         greenhouse_add_lily_pad(
             world,
             x,
-            0.089,
+            POND_WATER_TOP + 0.001,
             z,
             radius,
             pad_material,
-            static_cast<int>(
-                std::lround(
-                    (x + 7.0) * 53.0 + (z + 11.0) * 29.0
-                )
-            )
+            pad_seed
         );
     };
 
-    add_lily_pad(-2.45, 0.25, 0.12);
-    add_lily_pad(-1.80, -0.28, 0.19);
-    add_lily_pad(-1.58, 0.22, 0.10);
-    add_lily_pad(-2.10, -0.22, 0.17);
-    add_lily_pad(-1.72, -0.42, 0.09);
-    add_lily_pad(-1.88, 0.32, 0.12);
-    add_lily_pad(-1.95, -0.75, 0.12);
-    add_lily_pad(-1.45, -0.15, 0.085);
-    add_lily_pad(-2.95, 0.35, 0.13);
-    add_lily_pad(-2.20, 0.55, 0.07);
-    add_lily_pad(-1.70, -0.60, 0.075);
+    // Pads cluster into colonies with a size hierarchy -- broad
+    // established leaves, mid-size followers and small young pads
+    // filling the gaps -- with open water kept between clusters.
+    add_lily_pad(-2.72, 0.30, 0.16);
+    add_lily_pad(-2.95, 0.05, 0.12);
+    add_lily_pad(-2.55, 0.08, 0.10);
+    add_lily_pad(-2.80, 0.52, 0.09);
+    add_lily_pad(-3.10, 0.30, 0.11);
+    add_lily_pad(-2.30, 0.62, 0.13);
+    add_lily_pad(-2.05, 0.40, 0.18);
+    add_lily_pad(-1.80, 0.55, 0.10);
+    add_lily_pad(-2.25, 0.18, 0.11);
+    add_lily_pad(-1.55, 0.28, 0.12);
+    add_lily_pad(-1.62, -0.05, 0.09);
+    add_lily_pad(-1.48, 0.55, 0.085);
+    add_lily_pad(-1.75, 0.12, 0.14);
+    add_lily_pad(-2.15, -0.30, 0.17);
+    add_lily_pad(-1.85, -0.48, 0.11);
+    add_lily_pad(-2.45, -0.55, 0.12);
+    add_lily_pad(-2.05, -0.70, 0.09);
+    add_lily_pad(-1.62, -0.72, 0.075);
+    add_lily_pad(-2.60, -0.28, 0.10);
+    add_lily_pad(-2.75, -0.80, 0.12);
+    add_lily_pad(-3.05, -0.55, 0.09);
+    add_lily_pad(-2.85, -0.30, 0.10);
+    add_lily_pad(-1.95, 0.75, 0.065);
+    add_lily_pad(-2.50, 0.85, 0.07);
+    add_lily_pad(-1.45, -0.30, 0.06);
+    add_lily_pad(-3.22, 0.05, 0.075);
 
-    // Emergent reeds at the rim: tall thin blades rising from the
-    // shallow margins sell the "dug lake" look.
+    // Emergent reeds at the rim: thin blades rising from the shallow
+    // margins sell the "dug lake" look. Three greens per clump break
+    // the uniform plastic tone, and each clump shifts hue between
+    // yellow-green and glaucous so no two read as the same plastic.
+    // Clumps rooted in the water start below the surface, bank
+    // clumps start in the soil.
     auto reed_material = std::make_shared<PrincipledBSDF>(
-        Vec3(0.16, 0.34, 0.10),
+        Vec3(0.105, 0.215, 0.070),
         0.0,
         0.55
     );
 
-    const auto add_reed_clump = [&](double x, double z, int seed) {
-        for (int i = 0; i < 9; ++i) {
+    auto reed_dark = std::make_shared<PrincipledBSDF>(
+        Vec3(0.072, 0.155, 0.050),
+        0.0,
+        0.58
+    );
+
+    const auto add_reed_clump = [&](double x, double z, int seed,
+                                    double base_y) {
+        const auto variation = [&](int index) {
             const double value = std::sin(
-                seed * 12.9898 + i * 37.719
+                seed * 12.9898 + index * 37.719
             ) * 43758.5453;
 
-            const double fraction = value - std::floor(value);
+            return value - std::floor(value);
+        };
+
+        const Vec3 clump_tint(
+            0.78 + 0.50 * variation(10),
+            0.84 + 0.36 * variation(11),
+            0.70 + 0.60 * variation(12)
+        );
+
+        auto clump_pale = std::make_shared<TintedMaterial>(vine_a, clump_tint);
+        auto clump_mid = std::make_shared<TintedMaterial>(reed_material, clump_tint);
+        auto clump_dark = std::make_shared<TintedMaterial>(reed_dark, clump_tint);
+
+        for (int i = 0; i < 9; ++i) {
+            const double fraction = variation(i);
 
             const double angle =
                 (2.0 * math_utils::PI) * static_cast<double>(i) / 9.0
@@ -3873,47 +4424,66 @@ HittableList make_greenhouse_scene() {
 
             const double spread = 0.05 + 0.09 * fraction;
 
-            const double height = 0.52 + 0.36 * fraction;
+            const double height = 0.30 + 0.55 * fraction;
 
             greenhouse_add_leaf(
                 world,
-                Vec3(x + 0.06 * std::cos(angle), 0.02,
+                Vec3(x + 0.06 * std::cos(angle), base_y,
                      z + 0.06 * std::sin(angle)),
                 Vec3(
                     spread * std::cos(angle),
                     height,
                     spread * std::sin(angle)
                 ),
-                0.032 + 0.012 * fraction,
-                -0.05,
-                (i % 3 == 0) ? vine_a : reed_material,
+                0.022 + 0.012 * fraction,
+                -0.03 - 0.09 * fraction,
+                (i % 3 == 0) ? clump_pale
+                    : ((i % 3 == 1) ? clump_mid : clump_dark),
                 false
             );
         }
     };
 
-    add_reed_clump(-1.85, -1.30, 21);
-    add_reed_clump(-3.28, -0.72, 33);
-    add_reed_clump(-2.98, 1.05, 45);
+    // Clumps rooted in the shallow margins.
+    add_reed_clump(-1.85, -1.30, 21, POND_WATER_TOP - 0.02);
+    add_reed_clump(-2.98, 1.05, 45, POND_WATER_TOP - 0.02);
+    add_reed_clump(-1.55, 0.90, 57, POND_WATER_TOP - 0.02);
 
-    // Two lotus flowers: small rosettes of pale petals with a warm
-    // centre, standing on the largest pads.
+    // Clumps emerging from the bank just outside the liner.
+    add_reed_clump(-3.28, -0.72, 33, 0.005);
+    add_reed_clump(-3.05, -1.15, 69, 0.005);
+    add_reed_clump(-2.35, -1.22, 81, 0.005);
+
+    // Three lotus flowers and two buds: rosettes of mottled pale
+    // petals with a warm centre, standing on the largest pads. The
+    // petals use a noise-mottled albedo -- flat white blew out in
+    // the sun and read as paper -- the inner ring cups low around
+    // the core instead of towering over it, and every bloom leans
+    // on its own axis so no two read as clones.
     auto flower_core = std::make_shared<PrincipledBSDF>(
         Vec3(0.85, 0.62, 0.18),
         0.0,
         0.55
     );
 
-    auto petal_outer = std::make_shared<PrincipledBSDF>(
-        Vec3(0.90, 0.72, 0.88),
-        0.0,
-        0.50
+    auto petal_outer = std::make_shared<Lambertian>(
+        std::make_shared<PerlinNoiseTexture>(
+            Vec3(0.845, 0.660, 0.810),
+            Vec3(0.955, 0.915, 0.945),
+            26.0,
+            2,
+            9121
+        )
     );
 
-    auto petal_inner = std::make_shared<PrincipledBSDF>(
-        Vec3(0.96, 0.93, 0.96),
-        0.0,
-        0.50
+    auto petal_inner = std::make_shared<Lambertian>(
+        std::make_shared<PerlinNoiseTexture>(
+            Vec3(0.930, 0.900, 0.925),
+            Vec3(0.975, 0.960, 0.975),
+            34.0,
+            2,
+            9137
+        )
     );
 
     auto flower_stem = std::make_shared<PrincipledBSDF>(
@@ -3923,52 +4493,61 @@ HittableList make_greenhouse_scene() {
     );
 
     const auto add_lily_flower = [&](double x, double z, int seed) {
+        const auto variation = [&](int index) {
+            const double value = std::sin(
+                seed * 12.9898 + index * 37.719
+            ) * 43758.5453;
+
+            return value - std::floor(value);
+        };
+
+        // Each bloom leans on its own axis: the rosette plane tips
+        // so the flowers do not all stand bolt upright.
+        const double lean_x = 0.030 * (variation(10) - 0.5);
+        const double lean_z = 0.030 * (variation(11) - 0.5);
+
+        const double bloom_base = POND_WATER_TOP + 0.055;
+
         // The bloom rises on a stem out of the water.
         greenhouse_add_octagon_prism(
             world,
             x,
-            0.020,
-            0.125,
+            POND_WATER_TOP - 0.025,
+            bloom_base,
             z,
-            0.008,
+            0.0085,
             flower_stem
         );
 
-        // Outer ring: pinker petals spread with gaps so water shows
-        // between them instead of a solid white mass.
-        for (int i = 0; i < 7; ++i) {
-            const double value = std::sin(
-                seed * 12.9898 + i * 37.719
-            ) * 43758.5453;
-
-            const double fraction = value - std::floor(value);
-
+        // Outer ring: eight pinker petals spread with gaps so water
+        // shows between them instead of a solid white mass.
+        for (int i = 0; i < 8; ++i) {
             const double angle =
                 (2.0 * math_utils::PI)
-                * (static_cast<double>(i) + 0.4 * fraction) / 7.0;
+                * (static_cast<double>(i) + 0.4 * variation(i)) / 8.0;
+
+            const double reach =
+                0.085 + 0.030 * variation(20 + i);
 
             greenhouse_add_petal(
                 world,
-                Vec3(x, 0.122, z),
+                Vec3(x, bloom_base, z),
                 Vec3(
-                    0.095 * std::cos(angle),
-                    0.050 + 0.015 * fraction,
-                    0.095 * std::sin(angle)
+                    lean_x + reach * std::cos(angle),
+                    0.032 + 0.028 * variation(30 + i),
+                    lean_z + reach * std::sin(angle)
                 ),
-                0.036,
-                14.0,
-                0.016,
+                0.034,
+                12.0,
+                0.018,
                 petal_outer
             );
         }
 
-        // Inner ring: whiter petals cupping upward around the core.
+        // Inner ring: five whiter petals cupping upward around the
+        // core, their tips just above the centre.
         for (int i = 0; i < 5; ++i) {
-            const double value = std::sin(
-                seed * 26.5432 + i * 43.117
-            ) * 43758.5453;
-
-            const double fraction = value - std::floor(value);
+            const double fraction = variation(40 + i);
 
             const double angle =
                 (2.0 * math_utils::PI)
@@ -3977,57 +4556,130 @@ HittableList make_greenhouse_scene() {
 
             greenhouse_add_petal(
                 world,
-                Vec3(x, 0.125, z),
+                Vec3(x, bloom_base + 0.008, z),
                 Vec3(
-                    0.044 * std::cos(angle),
-                    0.115 + 0.02 * fraction,
-                    0.044 * std::sin(angle)
+                    lean_x * 0.5 + 0.030 * std::cos(angle),
+                    0.042 + 0.012 * fraction,
+                    lean_z * 0.5 + 0.030 * std::sin(angle)
                 ),
-                0.032,
-                18.0,
-                0.010,
+                0.028,
+                16.0,
+                0.012,
                 petal_inner
             );
         }
 
         // Stamens: a ring of golden filaments around the core, so
         // the centre reads as a flower rather than a bare ball.
-        for (int i = 0; i < 5; ++i) {
-            const double value = std::sin(
-                seed * 39.8712 + i * 51.317
-            ) * 43758.5453;
-
-            const double fraction = value - std::floor(value);
+        for (int i = 0; i < 6; ++i) {
+            const double fraction = variation(50 + i);
 
             const double angle =
                 (2.0 * math_utils::PI)
-                * (static_cast<double>(i) + 0.3 * fraction) / 5.0;
+                * (static_cast<double>(i) + 0.3 * fraction) / 6.0;
 
             greenhouse_add_petal(
                 world,
-                Vec3(x, 0.150, z),
+                Vec3(x, bloom_base + 0.020, z),
                 Vec3(
-                    0.017 * std::cos(angle),
-                    0.048 + 0.012 * fraction,
-                    0.017 * std::sin(angle)
+                    lean_x * 0.25 + 0.016 * std::cos(angle),
+                    0.026 + 0.008 * fraction,
+                    lean_z * 0.25 + 0.016 * std::sin(angle)
                 ),
-                0.008,
-                6.0,
+                0.007,
+                5.0,
                 0.004,
                 flower_core
             );
         }
 
         world.add(std::make_shared<Sphere>(
-            Vec3(x, 0.162, z),
-            0.011,
+            Vec3(
+                x + lean_x * 0.6,
+                bloom_base + 0.034,
+                z + lean_z * 0.6
+            ),
+            0.010,
             flower_core
         ));
     };
 
-    add_lily_flower(-1.80, -0.28, 71);
-    add_lily_flower(-2.20, 0.55, 83);
-    add_lily_flower(-1.58, 0.22, 97);
+    const auto add_lily_bud = [&](double x, double z, int seed) {
+        const auto variation = [&](int index) {
+            const double value = std::sin(
+                seed * 12.9898 + index * 37.719
+            ) * 43758.5453;
+
+            return value - std::floor(value);
+        };
+
+        const double lean_x = 0.045 * (variation(10) - 0.5);
+        const double lean_z = 0.045 * (variation(11) - 0.5);
+
+        const double bud_base = POND_WATER_TOP + 0.038;
+
+        greenhouse_add_octagon_prism(
+            world,
+            x,
+            POND_WATER_TOP - 0.025,
+            bud_base,
+            z,
+            0.0075,
+            flower_stem
+        );
+
+        // Two vertical petals wrapped into a closed bud, tipping
+        // with the stem lean.
+        for (int i = 0; i < 2; ++i) {
+            const double angle =
+                (i == 0) ? 0.0 : math_utils::PI * 0.9;
+
+            greenhouse_add_petal(
+                world,
+                Vec3(x, bud_base, z),
+                Vec3(
+                    lean_x + 0.016 * std::cos(angle),
+                    0.058,
+                    lean_z + 0.016 * std::sin(angle)
+                ),
+                0.020,
+                22.0,
+                0.006,
+                petal_outer
+            );
+        }
+
+        world.add(std::make_shared<Sphere>(
+            Vec3(
+                x + lean_x * 0.7,
+                bud_base + 0.052,
+                z + lean_z * 0.7
+            ),
+            0.008,
+            flower_core
+        ));
+    };
+
+    add_lily_flower(-2.05, 0.40, 71);
+    add_lily_flower(-2.15, -0.30, 83);
+    add_lily_flower(-1.75, 0.12, 97);
+
+    add_lily_bud(-2.72, 0.30, 113);
+    add_lily_bud(-1.85, -0.48, 127);
+
+    // Specular sun: a small emissive disc far along the key light's
+    // direction, outside the glazing. The point light carries the
+    // diffuse sun through next-event estimation, but specular
+    // reflections had nothing bright to reflect, so the water
+    // features read as dead matte slabs. The disc gives the pond,
+    // cistern and trough a real sun glint modulated by their
+    // surfaces; its tiny solid angle keeps the extra diffuse energy
+    // it contributes through NEE negligible.
+    world.add(std::make_shared<Sphere>(
+        Vec3(23.0, 20.0, 26.0),
+        0.55,
+        std::make_shared<DiffuseLight>(Vec3(1500.0, 1450.0, 1300.0))
+    ));
 
     // Dispersive glass prism on the exhibition plinth: a triangular
     // crown-glass prism beside the anthurium. The strong sun through
@@ -4530,28 +5182,27 @@ HittableList make_greenhouse_scene() {
         );
     };
 
-    // A few leaves blown onto the pond surface.
-    add_fallen_leaf(-1.55, 0.0875, 0.05, 0.080, 1.1, 1);
-    add_fallen_leaf(-2.30, 0.0875, 0.80, 0.075, 2.6, 0);
-    add_fallen_leaf(-1.75, 0.0875, 0.42, 0.065, 4.2, 2);
-    add_fallen_leaf(-2.75, 0.0875, 0.60, 0.085, 5.0, 1);
+    // A few leaves blown onto the pond surface, resting on the new
+    // waterline.
+    add_fallen_leaf(-1.58, POND_WATER_TOP - 0.002, 0.10,
+                    0.080, 1.1, 1);
+    add_fallen_leaf(-2.30, POND_WATER_TOP - 0.002, 0.78,
+                    0.075, 2.6, 0);
+    add_fallen_leaf(-1.75, POND_WATER_TOP - 0.002, 0.42,
+                    0.065, 4.2, 2);
+    add_fallen_leaf(-2.75, POND_WATER_TOP - 0.002, 0.60,
+                    0.085, 5.0, 1);
 
     // Island trees outside the glazing give the background a real
     // forest canopy instead of open lawn.
     const auto add_exterior_tree = [&](double x, double z, double height) {
-        TriangleMesh tree = ObjLoader::load_file(
+        world.add(greenhouse_load_exterior_obj(
             "assets/island_tree_02_2k.blend/island_tree_02_2k.obj",
             exterior_foliage,
             height,
             Vec3(x, 0.0, z),
             { "island_tree_02_LOD1" }
-        );
-
-        world.add(
-            std::make_shared<TriangleMesh>(
-                std::move(tree)
-            )
-        );
+        ));
     };
 
     add_exterior_tree(5.90, -1.50, 4.60);
@@ -4690,19 +5341,13 @@ HittableList make_greenhouse_scene() {
         0.12
     );
 
-    TriangleMesh gothic_statue = greenhouse_load_plant_obj(
+    world.add(greenhouse_load_plant_obj(
         "assets/gothic_statue_2k.blend/gothic_statue_2k_flat.obj",
         statue_material,
         0.95,
         Vec3(1.50, 1.165, -0.70),
         { "gothic_statue" }
-    );
-
-    world.add(
-        std::make_shared<TriangleMesh>(
-            std::move(gothic_statue)
-        )
-    );
+    ));
 
     // Large soft fill light, facing downward.
     // The panel stays inside the roof envelope: its outer corners
