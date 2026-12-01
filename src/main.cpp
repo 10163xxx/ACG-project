@@ -13,6 +13,9 @@
 #include <vector>
 
 #include "acceleration/bvh.h"
+#ifdef ACG_WITH_EMBREE
+#include "acceleration/embree_scene.h"
+#endif
 #include "core/random.h"
 #include "integrator/path_tracer.h"
 #include "materials/environment_map.h"
@@ -127,7 +130,11 @@ int main(int argc, char* argv[]) {
         const auto setup_done = std::chrono::steady_clock::now();
 
         Image image(setup.width, setup.height);
+#ifdef ACG_WITH_EMBREE
+        EmbreeScene world(setup.geometry.objects());
+#else
         BVHNode world(setup.geometry.objects());
+#endif
 
         const auto bvh_done = std::chrono::steady_clock::now();
 
@@ -137,7 +144,7 @@ int main(int argc, char* argv[]) {
                 std::chrono::milliseconds>(
                 setup_done - build_start
             ).count() << " ms"
-            << ", world BVH: "
+            << ", world acceleration: "
             << std::chrono::duration_cast<
                 std::chrono::milliseconds>(
                 bvh_done - setup_done

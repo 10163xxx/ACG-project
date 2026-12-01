@@ -8,6 +8,22 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Intel embree: SIMD ray-traversal kernels, vendored as prebuilt
+# binaries in third_party/embree. Only the path tracer links it; a
+# missing checkout simply builds the renderer on its own BVH.
+set(ACG_EMBREE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/embree)
+
+if(EXISTS ${ACG_EMBREE_DIR}/lib/embree3.lib)
+    add_library(embree3 SHARED IMPORTED)
+
+    set_target_properties(embree3 PROPERTIES
+        IMPORTED_IMPLIB ${ACG_EMBREE_DIR}/lib/embree3.lib
+        INTERFACE_INCLUDE_DIRECTORIES ${ACG_EMBREE_DIR}/include
+    )
+
+    set(ACG_WITH_EMBREE ON)
+endif()
+
 add_executable(path_tracer
     src/main.cpp
     src/scene/greenhouse_scene.cpp
@@ -22,6 +38,18 @@ target_include_directories(path_tracer PRIVATE
 )
 
 target_link_libraries(path_tracer PRIVATE Threads::Threads)
+
+if(ACG_WITH_EMBREE)
+    target_link_libraries(path_tracer PRIVATE embree3)
+    target_compile_definitions(path_tracer PRIVATE ACG_WITH_EMBREE=1)
+
+    add_custom_command(TARGET path_tracer POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${ACG_EMBREE_DIR}/bin/embree3.dll
+            ${ACG_EMBREE_DIR}/bin/tbb12.dll
+            $<TARGET_FILE_DIR:path_tracer>
+    )
+endif()
 
 add_executable(test_materials
     tests/test_materials.cpp
@@ -186,6 +214,32 @@ target_include_directories(test_obj_integration PRIVATE
 add_test(
     NAME ObjIntegrationTests
     COMMAND test_obj_integration
+)
+
+add_executable(embree_smoke
+    tests/embree_smoke.cpp
+)
+
+target_include_directories(embree_smoke PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+if(ACG_WITH_EMBREE)
+    target_link_libraries(embree_smoke PRIVATE embree3)
+    target_compile_definitions(embree_smoke PRIVATE ACG_WITH_EMBREE=1)
+
+    add_custom_command(TARGET embree_smoke POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${ACG_EMBREE_DIR}/bin/embree3.dll
+            ${ACG_EMBREE_DIR}/bin/tbb12.dll
+            $<TARGET_FILE_DIR:embree_smoke>
+    )
+endif()
+
+add_test(
+    NAME EmbreeSmokeTests
+    COMMAND embree_smoke
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 # Keep assert() active in every configuration.
