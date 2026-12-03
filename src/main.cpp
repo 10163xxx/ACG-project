@@ -40,6 +40,24 @@ bool parse_request(int argc, char* argv[], SceneRequest& request) {
             request.preview = true;
         } else if (arg == "--draft") {
             request.draft = true;
+        } else if (arg == "--width" || arg == "--height") {
+            if (++i >= argc) {
+                std::cerr << "Missing value after " << arg << ".\n";
+                return false;
+            }
+
+            const int value = std::atoi(argv[i]);
+
+            if (value <= 0 || value > 8192) {
+                std::cerr << "Invalid resolution: " << argv[i] << "\n";
+                return false;
+            }
+
+            if (arg == "--width") {
+                request.width = value;
+            } else {
+                request.height = value;
+            }
         } else if (arg == "--scene" || arg == "--test" || arg == "--obj") {
             if (++i >= argc) {
                 std::cerr << "Missing value after " << arg << ".\n";
@@ -258,7 +276,17 @@ int main(int argc, char* argv[]) {
                         double luma_m2 = 0.0;
                         int luma_n = 0;
 
-                        for (int sample = 0;
+                        // Welford accumulation of the PER-SAMPLE
+                        // luminance drives the adaptive stopping
+                        // test (the denoiser variance guide keeps
+                        // its own, deliberately tuned estimate).
+                        double adaptive_mean = 0.0;
+                        double adaptive_m2 = 0.0;
+                        int adaptive_n = 0;
+
+                        int sample = 0;
+
+                        for (;
                              sample < setup.samples;
                              ++sample) {
                             const double u =
@@ -279,6 +307,8 @@ int main(int argc, char* argv[]) {
 
                             PathAux aux;
 
+                            const Vec3 before = color;
+
                             color = color + tracer.trace(
                                 ray,
                                 world,
@@ -289,6 +319,9 @@ int main(int argc, char* argv[]) {
                                 &aux
                             );
 
+                            const Vec3 sample_radiance =
+                                color - before;
+
                             if (aux.has_diffuse) {
                                 normal_sum = normal_sum + aux.normal;
                                 albedo_sum = albedo_sum + aux.albedo;
@@ -297,11 +330,12 @@ int main(int argc, char* argv[]) {
                             }
 
                             const double sample_luma =
-                                0.299 * color.x
-                                + 0.587 * color.y
-                                + 0.114 * color.z;
+                                0.299 * sample_radiance.x
+                                + 0.587 * sample_radiance.y
+                                + 0.114 * sample_radiance.z;
 
                             ++luma_n;
+                            ++adaptive_n;
 
                             const double luma_delta =
                                 sample_luma - luma_mean;
@@ -309,7 +343,46 @@ int main(int argc, char* argv[]) {
                             luma_mean += luma_delta / luma_n;
                             luma_m2 +=
                                 luma_delta * (sample_luma - luma_mean);
+
+                            const double adaptive_delta =
+                                sample_luma - adaptive_mean;
+
+                            adaptive_mean +=
+                                adaptive_delta / adaptive_n;
+                            adaptive_m2 += adaptive_delta
+                                * (sample_luma - adaptive_mean);
+
+                            // Convergence check on a batch cadence:
+                            // the standard error of the mean
+                            // luminance must fall below a floor
+                            // plus a fraction of the mean, so dark
+                            // pixels are not held to the same
+                            // absolute bar as bright ones.
+                            if (setup.adaptive_sampling
+                                    && adaptive_n >= 32
+                                    && adaptive_n % 8 == 0) {
+                                const double variance_of_mean =
+                                    adaptive_m2
+                                    / (adaptive_n - 1)
+                                    / adaptive_n;
+
+                                const double sigma =
+                                    std::sqrt(
+                                        std::max(variance_of_mean, 0.0)
+                                    );
+
+                                if (sigma
+                                        < 0.012
+                                            + 0.035
+                                                * std::abs(
+                                                    adaptive_mean)) {
+                                    break;
+                                }
+                            }
                         }
+
+                        const double samples_taken =
+                            static_cast<double>(sample) + 1.0;
 
                         if (diffuse_count > 0 && luma_n > 1) {
                             guides.has_diffuse[pixel_index] = 1;
@@ -325,7 +398,7 @@ int main(int argc, char* argv[]) {
                                 luma_m2 / (luma_n - 1) / luma_n;
                         }
 
-                        color = color / setup.samples;
+                        color = color / samples_taken;
                         image.set_pixel(x, y, color);
                     }
 

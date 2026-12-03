@@ -19,6 +19,11 @@ struct SceneRequest {
     std::string obj_path;
     bool preview = false;
     bool draft = false;
+
+    // Optional output resolution overrides; zero keeps the scene
+    // default.
+    int width = 0;
+    int height = 0;
 };
 
 struct RenderSetup {
@@ -37,6 +42,11 @@ struct RenderSetup {
     // contributions. Tames firefly speckle from rare glossy rays
     // that reach a very bright sky through the glazing; 0 disables.
     double firefly_clamp = 8.0;
+
+    // Adaptive per-pixel sampling: pixels whose luminance standard
+    // error has converged stop early and donate their budget to
+    // noisier pixels. Quality-neutral at the same sample cap.
+    bool adaptive_sampling = true;
 
     // Edge-avoiding a-trous denoising applied to the finished
     // image before it is written.

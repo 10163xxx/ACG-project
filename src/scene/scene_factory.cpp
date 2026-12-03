@@ -168,6 +168,14 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         }
     }
 
+    if (request.width > 0) {
+        s.width = request.width;
+    }
+
+    if (request.height > 0) {
+        s.height = request.height;
+    }
+
     const double aspect =
         static_cast<double>(s.width) / static_cast<double>(s.height);
     s.camera = std::make_shared<Camera>(
