@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <deque>
+#include <limits>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -194,6 +195,199 @@ public:
 
     AABB bounding_box() const override {
         return bounds_;
+    }
+
+    // Incremental shadow evaluation: one merged walk over embree and
+    // residual boundaries, applying segment absorption, dielectric
+    // passage and opaque blockers in distance order with early
+    // exits. The base-class implementation instead collects every
+    // intersection into vectors, sorts them and walks the list,
+    // which paid two full collections per shadow ray.
+    Vec3 transmittance(const Ray& ray, const Interval& ray_t) const override {
+        MediumState active_media;
+
+        if (!initialize_medium_state(ray.origin, active_media)) {
+            return Vec3(0.0, 0.0, 0.0);
+        }
+
+        Vec3 result(1.0, 1.0, 1.0);
+
+        // Participating media in the residual list march their own
+        // extinction over the segment (the base walk skips volume
+        // records and defers to volume_transmittance).
+        for (const auto& object : residual_) {
+            result = result
+                * object->volume_transmittance(ray, ray_t);
+
+            if (result.near_zero()) {
+                return result;
+            }
+        }
+
+        const double direction_length =
+            ray.direction.length();
+
+        // Residual boundaries (spheres, media), sorted once.
+        std::vector<HitRecord> residual_boundaries;
+
+        for (const auto& object : residual_) {
+            object->all_intersections(
+                ray,
+                ray_t,
+                residual_boundaries
+            );
+        }
+
+        std::sort(
+            residual_boundaries.begin(),
+            residual_boundaries.end(),
+            [](const HitRecord& a, const HitRecord& b) {
+                return a.t < b.t;
+            }
+        );
+
+        std::size_t residual_index = 0;
+
+        RTCRayHit rayhit = empty_ray_hit(ray, ray_t);
+
+        RTCIntersectContext context;
+        rtcInitIntersectContext(&context);
+
+        double previous_t = ray_t.min;
+
+        for (;;) {
+            reset_ray_ids(rayhit);
+
+            rtcIntersect1(scene_, &context, &rayhit);
+
+            const bool has_embree_hit =
+                rayhit.hit.geomID != RTC_INVALID_GEOMETRY_ID;
+
+            const double embree_t = has_embree_hit
+                ? static_cast<double>(rayhit.ray.tfar)
+                : std::numeric_limits<double>::infinity();
+
+            const bool use_residual =
+                residual_index < residual_boundaries.size()
+                && residual_boundaries[residual_index].t < embree_t;
+
+            double t = 0.0;
+            HitRecord boundary;
+
+            if (use_residual) {
+                boundary = residual_boundaries[residual_index++];
+                t = boundary.t;
+            } else if (has_embree_hit) {
+                fill_from_embree(rayhit, ray, boundary);
+                t = embree_t;
+
+                // Advance past the consumed boundary. Residual
+                // boundaries were collected up front against the
+                // full interval, so only the embree cursor moves.
+                const double step =
+                    std::max(1e-6, std::abs(t) * 1e-6);
+
+                rayhit.ray.tnear = static_cast<float>(t + step);
+            } else {
+                // No further boundaries: trailing absorption through
+                // the active medium finishes the ray.
+                if (!active_media.empty()) {
+                    const double remaining =
+                        std::max(
+                            0.0,
+                            ray_t.max - previous_t
+                        ) * direction_length;
+
+                    const Vec3 absorption =
+                        active_media.current_absorption();
+
+                    result = result * Vec3(
+                        std::exp(-absorption.x * remaining),
+                        std::exp(-absorption.y * remaining),
+                        std::exp(-absorption.z * remaining)
+                    );
+                }
+
+                break;
+            }
+
+            const double segment_distance =
+                std::max(0.0, t - previous_t)
+                * direction_length;
+
+            previous_t = t;
+
+            if (!active_media.empty()) {
+                const Vec3 absorption =
+                    active_media.current_absorption();
+
+                result = result * Vec3(
+                    std::exp(-absorption.x * segment_distance),
+                    std::exp(-absorption.y * segment_distance),
+                    std::exp(-absorption.z * segment_distance)
+                );
+
+                if (result.near_zero()) {
+                    return result;
+                }
+            }
+
+            if (boundary.is_volume || !boundary.material) {
+                continue;
+            }
+
+            const Material* material = boundary.material.get();
+
+            if (material->is_medium_boundary()) {
+                MediumState::Transition transition;
+
+                if (!active_media.prepare_transition(
+                        boundary,
+                        transition)) {
+                    return Vec3(0.0, 0.0, 0.0);
+                }
+
+                result = result
+                    * material->shadow_transmittance(
+                        boundary,
+                        ray.direction,
+                        transition.incident_ior,
+                        transition.transmitted_ior
+                    );
+
+                if (result.near_zero()) {
+                    return result;
+                }
+
+                if (!active_media.commit_transition(
+                        boundary,
+                        transition)) {
+                    return Vec3(0.0, 0.0, 0.0);
+                }
+
+                continue;
+            }
+
+            if (material->blocks_shadow(boundary)) {
+                // An opaque boundary ends the walk immediately; no
+                // further boundaries can brighten the result.
+                return Vec3(0.0, 0.0, 0.0);
+            }
+
+            result = result
+                * material->shadow_transmittance(
+                    boundary,
+                    ray.direction,
+                    1.0,
+                    1.0
+                );
+
+            if (result.near_zero()) {
+                return result;
+            }
+        }
+
+        return result;
     }
 
 private:

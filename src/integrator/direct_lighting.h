@@ -275,15 +275,6 @@ static Vec3 estimate_volume_point_lighting(
                 continue;
             }
 
-            HitRecord blocker;
-
-            if (world.hit_surface(
-                    shadow_ray,
-                    shadow_interval,
-                    blocker)) {
-                continue;
-            }
-
             const Vec3 transmittance =
                 world.transmittance(
                     shadow_ray,
@@ -341,15 +332,6 @@ static Vec3 estimate_volume_environment_lighting(
             EPSILON,
             std::numeric_limits<double>::infinity()
         );
-
-        HitRecord blocker;
-
-        if (world.hit_surface(
-                shadow_ray,
-                shadow_interval,
-                blocker)) {
-            return Vec3(0.0, 0.0, 0.0);
-        }
 
         const Vec3 transmittance =
             world.transmittance(
@@ -490,15 +472,6 @@ static Vec3 estimate_volume_area_lighting(
             return Vec3(0.0, 0.0, 0.0);
         }
 
-        HitRecord blocker;
-
-        if (world.hit_surface(
-                shadow_ray,
-                shadow_interval,
-                blocker)) {
-            return Vec3(0.0, 0.0, 0.0);
-        }
-
         const Vec3 transmittance =
             world.transmittance(
                 shadow_ray,
@@ -590,16 +563,6 @@ static Vec3 estimate_environment_lighting_single(
             EPSILON,
             std::numeric_limits<double>::infinity()
         );
-
-        HitRecord blocker;
-
-        // Only opaque surfaces block the environment light.
-        if (world.hit_surface(
-                shadow_ray,
-                shadow_interval,
-                blocker)) {
-            return Vec3(0.0, 0.0, 0.0);
-        }
 
         // Volumes attenuate the shadow ray instead of acting
         // as opaque blockers.
@@ -741,16 +704,6 @@ static Vec3 estimate_point_lighting(
             );
 
             if (shadow_interval.max <= shadow_interval.min) {
-                continue;
-            }
-
-            HitRecord blocker;
-
-            // Opaque geometry blocks the point light.
-            if (world.hit_surface(
-                    shadow_ray,
-                    shadow_interval,
-                    blocker)) {
                 continue;
             }
 
@@ -955,16 +908,6 @@ static Vec3 estimate_direct_lighting_single(
             shadow_origin,
             shadow_direction
         );
-
-        HitRecord blocker;
-
-        // Opaque surfaces block the sampled area light.
-        if (world.hit_surface(
-                shadow_ray,
-                shadow_interval,
-                blocker)) {
-            return Vec3(0.0, 0.0, 0.0);
-        }
 
         // Media attenuate the sampled light along its shadow ray.
         const Vec3 shadow_transmittance =
