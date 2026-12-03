@@ -1797,7 +1797,7 @@ static void greenhouse_add_lily_pad(
     const std::shared_ptr<const Material>& material,
     int seed
 ) {
-    constexpr int SIDES = 12;
+    constexpr int SIDES = 16;
 
     const auto variation = [&](int index) {
         const double value =
@@ -1806,18 +1806,21 @@ static void greenhouse_add_lily_pad(
         return value - std::floor(value);
     };
 
-    // One lobe collapses to a short radius, cutting the classic
-    // lily-pad cleft into the silhouette.
+    // Real pads show two clefts: one deep, one shallower across the
+    // leaf, with the rim rolling between them.
     const int notch_side =
         static_cast<int>(variation(0) * SIDES) % SIDES;
 
+    const int notch2_side =
+        (notch_side + SIDES / 2 + 2) % SIDES;
+
     const double rotation = variation(1) * 2.0 * math_utils::PI;
     const double lean_direction = variation(2) * 2.0 * math_utils::PI;
-    const double lean_amount = 0.006 + 0.006 * variation(3);
+    const double lean_amount = 0.005 + 0.007 * variation(3);
 
     // One lobe sags into the water: its tip sits just below the
     // surface instead of riding the rim.
-    const int droop_side = (notch_side + 3) % SIDES;
+    const int droop_side = (notch_side + 5) % SIDES;
 
     // Regular waves beat random jitter: a continuous rim wave and a
     // scalloped edge read as a living leaf, per-vertex noise reads
@@ -1834,28 +1837,36 @@ static void greenhouse_add_lily_pad(
         double lobe = 0.70 + 0.52 * variation(4 + side);
 
         if (side == notch_side) {
-            lobe *= 0.18;
+            lobe *= 0.16;
         } else if (
             side == (notch_side + 1) % SIDES ||
             side == (notch_side + SIDES - 1) % SIDES) {
-            lobe *= 0.78;
+            lobe *= 0.75;
+        }
+
+        if (side == notch2_side) {
+            lobe *= 0.58;
+        } else if (
+            side == (notch2_side + 1) % SIDES ||
+            side == (notch2_side + SIDES - 1) % SIDES) {
+            lobe *= 0.82;
         }
 
         lobe *= 1.0
-            + 0.06 * std::cos(5.0 * side_angle(side) + scallop_phase);
+            + 0.032 * std::cos(3.0 * side_angle(side) + scallop_phase);
 
         return radius * lobe;
     };
 
     const auto rim_height = [&](int side) {
         if (side == droop_side) {
-            return y - 0.006;
+            return y - 0.007;
         }
 
         const double angle = side_angle(side);
 
-        return y + 0.006
-            + 0.008 * std::cos(3.0 * angle + wave_phase)
+        return y + 0.007
+            + 0.005 * std::cos(4.0 * angle + wave_phase)
             + lean_amount * std::cos(angle - lean_direction);
     };
 
@@ -3627,7 +3638,7 @@ HittableList make_greenhouse_scene() {
     auto pond_water = std::make_shared<RippledWaterMaterial>(
         water_surface,
         pond_waves,
-        1.0
+        1.25
     );
 
     // Wet granite for the pond kerb: much darker than the dry bed
@@ -4290,18 +4301,18 @@ HittableList make_greenhouse_scene() {
     // Lily pads float on the pond surface: a generated radial-vein
     // diffuse texture whose luminance also drives a bump map, so the
     // veins and domed centre shade like a real leaf surface.
+    // Synthesised vein texture (scripts/make_lily_pad_textures.py):
+    // radial primary/secondary veins, mottling and speckles in the
+    // albedo; veins, rim roll and centre dome in the height map.
     auto lily_pad_texture = std::make_shared<ImageTexture>(
-        "assets/textures/lily_pad.ppm",
+        "assets/textures/lily_pad_vein.ppm",
         true,
         false,
         TextureAddressMode::Repeat
     );
 
-    // The bump uses a blurred copy of the vein texture: the full-
-    // frequency texture has unbounded gradient where the veins
-    // converge at the centre, which flips normals skyward.
     auto lily_pad_height = std::make_shared<ImageTexture>(
-        "assets/textures/lily_pad_height.ppm",
+        "assets/textures/lily_pad_vein_height.ppm",
         true,
         false,
         TextureAddressMode::Repeat
@@ -4310,7 +4321,7 @@ HittableList make_greenhouse_scene() {
     auto lily_pad = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(lily_pad_texture),
         lily_pad_height,
-        0.35
+        0.22
     );
 
     const auto add_lily_pad = [&](double x, double z, double radius) {
@@ -4330,7 +4341,7 @@ HittableList make_greenhouse_scene() {
             std::make_shared<ClearcoatMaterial>(
                 lily_pad,
                 1.35,
-                0.22
+                0.32
             ),
             pad_tints[std::abs(pad_seed) % 3]
                 * greenhouse_plant_tint(x, z, 47.0)
@@ -4350,32 +4361,24 @@ HittableList make_greenhouse_scene() {
     // Pads cluster into colonies with a size hierarchy -- broad
     // established leaves, mid-size followers and small young pads
     // filling the gaps -- with open water kept between clusters.
-    add_lily_pad(-2.72, 0.30, 0.16);
-    add_lily_pad(-2.95, 0.05, 0.12);
-    add_lily_pad(-2.55, 0.08, 0.10);
-    add_lily_pad(-2.80, 0.52, 0.09);
-    add_lily_pad(-3.10, 0.30, 0.11);
-    add_lily_pad(-2.30, 0.62, 0.13);
-    add_lily_pad(-2.05, 0.40, 0.18);
-    add_lily_pad(-1.80, 0.55, 0.10);
-    add_lily_pad(-2.25, 0.18, 0.11);
-    add_lily_pad(-1.55, 0.28, 0.12);
-    add_lily_pad(-1.62, -0.05, 0.09);
-    add_lily_pad(-1.48, 0.55, 0.085);
-    add_lily_pad(-1.75, 0.12, 0.14);
-    add_lily_pad(-2.15, -0.30, 0.17);
-    add_lily_pad(-1.85, -0.48, 0.11);
-    add_lily_pad(-2.45, -0.55, 0.12);
-    add_lily_pad(-2.05, -0.70, 0.09);
-    add_lily_pad(-1.62, -0.72, 0.075);
-    add_lily_pad(-2.60, -0.28, 0.10);
-    add_lily_pad(-2.75, -0.80, 0.12);
-    add_lily_pad(-3.05, -0.55, 0.09);
-    add_lily_pad(-2.85, -0.30, 0.10);
-    add_lily_pad(-1.95, 0.75, 0.065);
-    add_lily_pad(-2.50, 0.85, 0.07);
-    add_lily_pad(-1.45, -0.30, 0.06);
-    add_lily_pad(-3.22, 0.05, 0.075);
+    add_lily_pad(-2.72, 0.30, 0.23);
+    add_lily_pad(-2.95, 0.05, 0.13);
+    add_lily_pad(-2.55, 0.08, 0.11);
+    add_lily_pad(-3.10, 0.30, 0.12);
+    add_lily_pad(-2.30, 0.62, 0.15);
+    add_lily_pad(-2.05, 0.40, 0.26);
+    add_lily_pad(-1.80, 0.55, 0.11);
+    add_lily_pad(-2.25, 0.18, 0.13);
+    add_lily_pad(-1.55, 0.28, 0.13);
+    add_lily_pad(-1.75, 0.12, 0.16);
+    add_lily_pad(-2.15, -0.30, 0.24);
+    add_lily_pad(-1.85, -0.48, 0.12);
+    add_lily_pad(-2.45, -0.55, 0.13);
+    add_lily_pad(-2.60, -0.28, 0.11);
+    add_lily_pad(-2.75, -0.80, 0.13);
+    add_lily_pad(-3.05, -0.55, 0.10);
+    add_lily_pad(-2.85, -0.30, 0.11);
+    add_lily_pad(-1.62, -0.05, 0.10);
 
     // Emergent reeds at the rim: thin blades rising from the shallow
     // margins sell the "dug lake" look. Three greens per clump break
@@ -4468,8 +4471,8 @@ HittableList make_greenhouse_scene() {
 
     auto petal_outer = std::make_shared<Lambertian>(
         std::make_shared<PerlinNoiseTexture>(
-            Vec3(0.845, 0.660, 0.810),
-            Vec3(0.955, 0.915, 0.945),
+            Vec3(0.800, 0.600, 0.760),
+            Vec3(0.910, 0.845, 0.885),
             26.0,
             2,
             9121
@@ -4478,8 +4481,8 @@ HittableList make_greenhouse_scene() {
 
     auto petal_inner = std::make_shared<Lambertian>(
         std::make_shared<PerlinNoiseTexture>(
-            Vec3(0.930, 0.900, 0.925),
-            Vec3(0.975, 0.960, 0.975),
+            Vec3(0.860, 0.800, 0.840),
+            Vec3(0.930, 0.900, 0.920),
             34.0,
             2,
             9137
@@ -4527,17 +4530,17 @@ HittableList make_greenhouse_scene() {
                 * (static_cast<double>(i) + 0.4 * variation(i)) / 8.0;
 
             const double reach =
-                0.085 + 0.030 * variation(20 + i);
+                0.058 + 0.018 * variation(20 + i);
 
             greenhouse_add_petal(
                 world,
                 Vec3(x, bloom_base, z),
                 Vec3(
                     lean_x + reach * std::cos(angle),
-                    0.032 + 0.028 * variation(30 + i),
+                    0.020 + 0.018 * variation(30 + i),
                     lean_z + reach * std::sin(angle)
                 ),
-                0.034,
+                0.026,
                 12.0,
                 0.018,
                 petal_outer
@@ -4558,11 +4561,11 @@ HittableList make_greenhouse_scene() {
                 world,
                 Vec3(x, bloom_base + 0.008, z),
                 Vec3(
-                    lean_x * 0.5 + 0.030 * std::cos(angle),
-                    0.042 + 0.012 * fraction,
-                    lean_z * 0.5 + 0.030 * std::sin(angle)
+                    lean_x * 0.5 + 0.022 * std::cos(angle),
+                    0.030 + 0.010 * fraction,
+                    lean_z * 0.5 + 0.022 * std::sin(angle)
                 ),
-                0.028,
+                0.022,
                 16.0,
                 0.012,
                 petal_inner
