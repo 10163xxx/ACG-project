@@ -173,7 +173,16 @@ whose surface is ruffled by the procedural ripple material and
 dressed with clefted lily pads and submerged rockwork, and the beds
 are enriched with a boulder rockery and a stacked-stone sculpture.
 `-Draft` and `-Preview` produce reduced-quality variants for quick
-iteration.
+iteration. Per-pixel sampling is adaptive: pixels whose luminance
+has converged stop early and donate their budget to noisy ones at
+the same 288-sample cap, so quality stays fixed while time follows
+content. `--width` and `--height` override the output resolution
+directly, e.g. for a full-HD deliverable:
+
+```powershell
+build\Release\path_tracer.exe --scene greenhouse --width 1920 --height 1080
+```
+
 The default output files are:
 
 ```text
