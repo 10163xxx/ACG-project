@@ -3615,7 +3615,7 @@ HittableList make_greenhouse_scene() {
     auto water_surface = std::make_shared<Dielectric>(
         1.33,
         Vec3(0.90, 0.97, 0.94),
-        Vec3(2.10, 0.62, 0.36)
+        Vec3(2.40, 0.72, 0.42)
     );
 
     // The open pond gets wind-ruffled water: two slow swells plus
@@ -3638,7 +3638,7 @@ HittableList make_greenhouse_scene() {
     auto pond_water = std::make_shared<RippledWaterMaterial>(
         water_surface,
         pond_waves,
-        1.25
+        1.45
     );
 
     // Wet granite for the pond kerb: much darker than the dry bed
@@ -3705,8 +3705,8 @@ HittableList make_greenhouse_scene() {
     // few centimetres of clear water while the centre drops away.
     auto shelf_sediment = std::make_shared<Lambertian>(
         std::make_shared<PerlinNoiseTexture>(
-            Vec3(0.075, 0.065, 0.050),
-            Vec3(0.280, 0.240, 0.180),
+            Vec3(0.048, 0.043, 0.036),
+            Vec3(0.160, 0.140, 0.108),
             3.0,
             2,
             4297
@@ -5195,6 +5195,44 @@ HittableList make_greenhouse_scene() {
                     0.065, 4.2, 2);
     add_fallen_leaf(-2.75, POND_WATER_TOP - 0.002, 0.60,
                     0.085, 5.0, 1);
+
+    // Spent petals drifting on the surface beside the blooms: a
+    // handful of flat pale specks that sell the water as a wet
+    // plane rather than paint.
+    auto floater_petal = std::make_shared<Lambertian>(
+        Vec3(0.72, 0.58, 0.66)
+    );
+
+    const auto add_drifting_petal = [&](double x, double z,
+                                        double angle, int tint) {
+        auto floater = std::make_shared<TintedMaterial>(
+            floater_petal,
+            (tint == 0) ? Vec3(1.00, 0.96, 1.02)
+                        : (tint == 1) ? Vec3(0.88, 0.86, 0.96)
+                                      : Vec3(1.04, 1.00, 0.94)
+        );
+
+        greenhouse_add_leaf(
+            world,
+            Vec3(x, POND_WATER_TOP + 0.0005, z),
+            Vec3(
+                0.055 * std::cos(angle),
+                0.0015,
+                0.055 * std::sin(angle)
+            ),
+            0.020,
+            -0.004,
+            floater,
+            false
+        );
+    };
+
+    add_drifting_petal(-1.90, 0.28, 0.8, 0);
+    add_drifting_petal(-2.22, 0.54, 2.1, 1);
+    add_drifting_petal(-1.68, 0.05, 3.7, 2);
+    add_drifting_petal(-2.44, 0.18, 4.4, 1);
+    add_drifting_petal(-1.96, -0.44, 5.2, 0);
+    add_drifting_petal(-2.32, -0.62, 0.4, 2);
 
     // Island trees outside the glazing give the background a real
     // forest canopy instead of open lawn.
