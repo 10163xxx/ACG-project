@@ -685,7 +685,8 @@ static void greenhouse_add_leaf(
     double width,
     double curvature,
     const std::shared_ptr<const Material>& material,
-    bool validate_bounds = true
+    bool validate_bounds = true,
+    bool with_uvs = false
 ) {
     constexpr int SEGMENTS = 6;
 
@@ -708,6 +709,9 @@ static void greenhouse_add_leaf(
 
     std::vector<Vec3> vertices;
     std::vector<TriangleMesh::Face> faces;
+    std::vector<Vec3> texcoords;
+    std::vector<TriangleMesh::FaceUV> face_texcoords;
+    std::vector<bool> face_has_uv;
 
     vertices.reserve((SEGMENTS + 1) * 3);
     faces.reserve(SEGMENTS * 4);
@@ -715,6 +719,14 @@ static void greenhouse_add_leaf(
     for (int i = 0; i <= SEGMENTS; ++i) {
         const double t =
             static_cast<double>(i) / SEGMENTS;
+
+        if (with_uvs) {
+            // u runs along the blade (base 0 -> tip 1), v across the
+            // width (0 -> 1) through the centre rib.
+            texcoords.emplace_back(t, 0.0, 0.0);
+            texcoords.emplace_back(t, 0.5, 0.0);
+            texcoords.emplace_back(t, 1.0, 0.0);
+        }
 
         const double profile =
             0.04 + 0.96 * std::pow(
@@ -757,10 +769,21 @@ static void greenhouse_add_leaf(
 
         const std::size_t b = a + 3;
 
-        faces.push_back({a, b, a + 1});
-        faces.push_back({a + 1, b, b + 1});
-        faces.push_back({a + 1, b + 1, a + 2});
-        faces.push_back({a + 2, b + 1, b + 2});
+        const TriangleMesh::Face quad[4] = {
+            {a, b, a + 1},
+            {a + 1, b, b + 1},
+            {a + 1, b + 1, a + 2},
+            {a + 2, b + 1, b + 2}
+        };
+
+        for (const auto& face : quad) {
+            faces.push_back(face);
+
+            if (with_uvs) {
+                face_texcoords.push_back(face);
+                face_has_uv.push_back(true);
+            }
+        }
     }
 
     Vec3 bounds_min = vertices.front();
@@ -786,7 +809,10 @@ static void greenhouse_add_leaf(
     world.add(std::make_shared<TriangleMesh>(
         vertices,
         faces,
-        material
+        material,
+        texcoords,
+        face_texcoords,
+        face_has_uv
     ));
 }
 
@@ -3629,16 +3655,18 @@ HittableList make_greenhouse_scene() {
     std::vector<RippledWaterMaterial::Wave> pond_waves = {
         {Vec3(1.0, 0.0, 0.30), 0.90, 0.034, 0.8},
         {Vec3(-0.55, 0.0, 0.90), 0.55, 0.022, 2.1},
-        {Vec3(0.95, 0.0, -0.55), 0.34, 0.012, 4.2},
-        {Vec3(-0.30, 0.0, -1.0), 0.21, 0.0060, 1.3},
-        {Vec3(1.0, 0.0, 0.10), 0.13, 0.0030, 5.4},
-        {Vec3(-0.80, 0.0, 0.60), 0.085, 0.0020, 3.0}
+        {Vec3(0.95, 0.0, -0.55), 0.34, 0.014, 4.2},
+        {Vec3(-0.30, 0.0, -1.0), 0.21, 0.0070, 1.3},
+        {Vec3(1.0, 0.0, 0.10), 0.13, 0.0036, 5.4},
+        {Vec3(-0.80, 0.0, 0.60), 0.085, 0.0022, 3.0},
+        {Vec3(0.65, 0.0, 0.76), 0.062, 0.0016, 1.9},
+        {Vec3(-0.92, 0.0, -0.39), 0.048, 0.0011, 4.8}
     };
 
     auto pond_water = std::make_shared<RippledWaterMaterial>(
         water_surface,
         pond_waves,
-        1.45
+        2.0
     );
 
     // Wet granite for the pond kerb: much darker than the dry bed
@@ -4380,82 +4408,9 @@ HittableList make_greenhouse_scene() {
     add_lily_pad(-2.85, -0.30, 0.11);
     add_lily_pad(-1.62, -0.05, 0.10);
 
-    // Emergent reeds at the rim: thin blades rising from the shallow
-    // margins sell the "dug lake" look. Three greens per clump break
-    // the uniform plastic tone, and each clump shifts hue between
-    // yellow-green and glaucous so no two read as the same plastic.
-    // Clumps rooted in the water start below the surface, bank
-    // clumps start in the soil.
-    auto reed_material = std::make_shared<PrincipledBSDF>(
-        Vec3(0.105, 0.215, 0.070),
-        0.0,
-        0.55
-    );
-
-    auto reed_dark = std::make_shared<PrincipledBSDF>(
-        Vec3(0.072, 0.155, 0.050),
-        0.0,
-        0.58
-    );
-
-    const auto add_reed_clump = [&](double x, double z, int seed,
-                                    double base_y) {
-        const auto variation = [&](int index) {
-            const double value = std::sin(
-                seed * 12.9898 + index * 37.719
-            ) * 43758.5453;
-
-            return value - std::floor(value);
-        };
-
-        const Vec3 clump_tint(
-            0.78 + 0.50 * variation(10),
-            0.84 + 0.36 * variation(11),
-            0.70 + 0.60 * variation(12)
-        );
-
-        auto clump_pale = std::make_shared<TintedMaterial>(vine_a, clump_tint);
-        auto clump_mid = std::make_shared<TintedMaterial>(reed_material, clump_tint);
-        auto clump_dark = std::make_shared<TintedMaterial>(reed_dark, clump_tint);
-
-        for (int i = 0; i < 9; ++i) {
-            const double fraction = variation(i);
-
-            const double angle =
-                (2.0 * math_utils::PI) * static_cast<double>(i) / 9.0
-                + 0.8 * fraction;
-
-            const double spread = 0.05 + 0.09 * fraction;
-
-            const double height = 0.30 + 0.55 * fraction;
-
-            greenhouse_add_leaf(
-                world,
-                Vec3(x + 0.06 * std::cos(angle), base_y,
-                     z + 0.06 * std::sin(angle)),
-                Vec3(
-                    spread * std::cos(angle),
-                    height,
-                    spread * std::sin(angle)
-                ),
-                0.022 + 0.012 * fraction,
-                -0.03 - 0.09 * fraction,
-                (i % 3 == 0) ? clump_pale
-                    : ((i % 3 == 1) ? clump_mid : clump_dark),
-                false
-            );
-        }
-    };
-
-    // Clumps rooted in the shallow margins.
-    add_reed_clump(-1.85, -1.30, 21, POND_WATER_TOP - 0.02);
-    add_reed_clump(-2.98, 1.05, 45, POND_WATER_TOP - 0.02);
-    add_reed_clump(-1.55, 0.90, 57, POND_WATER_TOP - 0.02);
-
-    // Clumps emerging from the bank just outside the liner.
-    add_reed_clump(-3.28, -0.72, 33, 0.005);
-    add_reed_clump(-3.05, -1.15, 69, 0.005);
-    add_reed_clump(-2.35, -1.22, 81, 0.005);
+    // Pond-side emergent vegetation: imported nettles and
+    // ferns from the recorded asset set stand in for the reeds
+    // -- real textured models beat the procedural blades.
 
     // Three lotus flowers and two buds: rosettes of mottled pale
     // petals with a warm centre, standing on the largest pads. The
@@ -4669,6 +4624,21 @@ HittableList make_greenhouse_scene() {
 
     add_lily_bud(-2.72, 0.30, 113);
     add_lily_bud(-1.85, -0.48, 127);
+
+    // Pond-side emergent vegetation: tall nettles ring the margins
+    // and low ferns knit the kerb stones together, moisture-loving
+    // plants gathered at the water the way a real planted pond
+    // grows in.
+    add_nettle("tall_a", -3.32, -1.30, 0.95, 0.02);
+    add_nettle("tall_b", -0.85, -1.12, 1.05, 0.02);
+    add_nettle("medium_a", -3.55, 0.85, 0.80, 0.02);
+    add_nettle("tall_a", -1.02, 1.22, 0.90, 0.02);
+    add_nettle("medium_a", -3.15, -0.45, 0.75, 0.02);
+
+    add_bed_fern(-2.50, -1.52, 0.42);
+    add_bed_fern(-1.15, 1.15, 0.38);
+    add_bed_fern(-3.50, 0.62, 0.45);
+    add_bed_fern(-2.62, -1.05, 0.36);
 
     // Specular sun: a small emissive disc far along the key light's
     // direction, outside the glazing. The point light carries the
