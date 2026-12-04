@@ -162,59 +162,44 @@ public:
         const std::vector<Interval> intervals =
             medium_intervals(ray, ray_t);
 
-        // The density field is an analytic sum of three axis sines
-        // over a constant base, so its optical depth along a ray has
-        // a closed form. Evaluating it exactly removes the
-        // ratio-tracking noise that used to speckle every surface
-        // lit through the mist, at lower cost than the stochastic
-        // estimator.
-        double optical_depth = 0.0;
+        double result = 1.0;
 
         for (const Interval& interval : intervals) {
-            const double t0 = interval.min;
-            const double t1 = interval.max;
-            const double dt = t1 - t0;
+            const double segment_length =
+                (interval.max - interval.min) * ray_length;
 
-            if (dt <= 0.0) {
-                continue;
+            double travelled = 0.0;
+
+            while (true) {
+                const double xi = std::clamp(
+                    Random::random_double(),
+                    0.0,
+                    std::nextafter(1.0, 0.0)
+                );
+
+                travelled += -std::log1p(-xi) / density_;
+
+                if (travelled >= segment_length) {
+                    break;
+                }
+
+                const double t =
+                    interval.min + travelled / ray_length;
+
+                const double local_density =
+                    density_at(ray.at(t));
+
+                // Ratio tracking estimates transmittance through
+                // the same spatial density field used by hit().
+                result *= 1.0 - local_density / density_;
+
+                if (result <= 1e-12) {
+                    return Vec3(0.0, 0.0, 0.0);
+                }
             }
-
-            const Vec3 p0 = ray.origin + ray.direction * t0;
-            const Vec3 p1 = ray.origin + ray.direction * t1;
-
-            optical_depth += density_ * 0.55 * dt;
-
-            optical_depth += (density_ * 0.15) * sine_integral(
-                3.7, p0.x, p1.x, ray.direction.x, dt);
-
-            optical_depth += (density_ * 0.15) * sine_integral(
-                4.3, p0.y, p1.y, ray.direction.y, dt);
-
-            optical_depth += (density_ * 0.15) * sine_integral(
-                3.1, p0.z, p1.z, ray.direction.z, dt);
         }
 
-        const double transmittance =
-            std::exp(-std::min(optical_depth, 40.0));
-
-        return Vec3(transmittance, transmittance, transmittance);
-    }
-
-    // Integral of sin(k * coord(t)) over the segment from coord0 to
-    // coord1, where coord advances by `direction` per unit t.
-    static double sine_integral(
-        double k,
-        double coord0,
-        double coord1,
-        double direction,
-        double dt
-    ) {
-        if (std::abs(k * direction) < 1e-9) {
-            return std::sin(k * coord0) * dt;
-        }
-
-        return (std::cos(k * coord0) - std::cos(k * coord1))
-            / (k * direction);
+        return Vec3(result, result, result);
     }
 
     AABB bounding_box() const override {

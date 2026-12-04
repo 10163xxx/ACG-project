@@ -5,7 +5,6 @@
 #include "geometry/hittable_list.h"
 #include "geometry/mesh.h"
 #include "geometry/mesh_instance.h"
-#include "geometry/inhomogeneous_medium.h"
 #include "geometry/obj_loader.h"
 #include "geometry/quad.h"
 #include "geometry/sphere.h"
@@ -3134,7 +3133,7 @@ HittableList make_greenhouse_scene() {
 
     greenhouse_add_tapered_pot(
         world,
-        -0.85,
+        0.0,
         -6.15,
         0.34,
         0.43,
@@ -4692,7 +4691,7 @@ HittableList make_greenhouse_scene() {
         1.55,
         Vec3(0.96, 0.96, 0.95),
         Vec3(0.0, 0.0, 0.0),
-        Vec3(-0.085, 0.0, 0.085)
+        Vec3(-0.025, 0.0, 0.025)
     );
 
     // A dispersive glass prism stands on the approach lawn: the
@@ -4700,31 +4699,14 @@ HittableList make_greenhouse_scene() {
     // rainbow on the grass.
     // Vertex layout matches the trough water mesh: top cap first,
     // then bottom cap, so the trough's face winding carries over.
-    // Museum display: a triangular dispersion prism stands on
-    // the statue pedestal's rim, so the sun splits into a
-    // rainbow across the stone right beside the bronze figure.
     greenhouse_add_polygon_prism(
         world,
-        1.32,
-        -0.52,
-        1.15,
-        1.58,
-        {0.17, 0.17, 0.17},
+        2.60,
+        -2.35,
+        0.822,
+        1.10,
+        {0.20, 0.20, 0.20},
         prism_material
-    );
-
-    // Dark slate catcher slab on the pedestal top, south-west of the
-    // prism: the dispersed rainbow lands on the dark stone instead
-    // of washing out against the pale granite.
-    auto slate_material = std::make_shared<Lambertian>(
-        Vec3(0.055, 0.060, 0.068)
-    );
-
-    greenhouse_box(
-        world,
-        Vec3(0.94, 1.145, -0.92),
-        Vec3(1.30, 1.165, -0.58),
-        slate_material
     );
 
     // Rockery: large mossy boulders massed behind the far rim of
@@ -5382,42 +5364,6 @@ HittableList make_greenhouse_scene() {
         Vec3(2.8, 0.0, 0.0),
         Vec3(0.0, 0.0, 2.0),
         emitter
-    ));
-
-    // Interior mist: a single low-density inhomogeneous volume
-    // filling the room. The key sun rakes through the roof
-    // glazing and the mist makes the shafts visible -- the
-    // volumetric path-tracing showcase -- while staying subtle
-    // enough to keep the crisp frame shadows readable.
-    std::vector<Vec3> mist_vertices = {
-        Vec3(-4.05, 0.02, 3.55),
-        Vec3( 4.05, 0.02, 3.55),
-        Vec3( 4.05, 0.02, -10.85),
-        Vec3(-4.05, 0.02, -10.85),
-        Vec3(-4.05, 3.35, 3.55),
-        Vec3( 4.05, 3.35, 3.55),
-        Vec3( 4.05, 3.35, -10.85),
-        Vec3(-4.05, 3.35, -10.85)
-    };
-
-    std::vector<TriangleMesh::Face> mist_faces = {
-        {4, 5, 6}, {4, 6, 7},    // top
-        {0, 2, 1}, {0, 3, 2},    // bottom
-        {0, 4, 7}, {0, 7, 3},    // x = -4.05
-        {1, 2, 6}, {1, 6, 5},    // x = +4.05
-        {0, 1, 5}, {0, 5, 4},    // z = +3.55
-        {3, 7, 6}, {3, 6, 2}     // z = -10.85
-    };
-
-    auto mist_boundary = std::make_shared<TriangleMesh>(
-        mist_vertices,
-        mist_faces
-    );
-
-    world.add(std::make_shared<InhomogeneousMedium>(
-        mist_boundary,
-        0.035,
-        Vec3(0.82, 0.88, 0.95)
     ));
 
     return world;
