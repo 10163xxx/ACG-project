@@ -2553,17 +2553,17 @@ HittableList make_greenhouse_scene() {
     };
 
     const std::array<Vec3, 4> granite_hi = {
-        Vec3(0.205, 0.192, 0.172),
-        Vec3(0.175, 0.168, 0.155),
-        Vec3(0.230, 0.215, 0.185),
-        Vec3(0.185, 0.176, 0.160)
+        Vec3(0.170, 0.162, 0.148),
+        Vec3(0.148, 0.142, 0.132),
+        Vec3(0.192, 0.180, 0.158),
+        Vec3(0.152, 0.146, 0.136)
     };
 
     // Scales tuned so the albedo mottle carries the visible
     // granite grain: the denoiser preserves albedo detail exactly,
     // while bump shading gets smoothed by the filter.
     const std::array<double, 4> granite_scale = {
-        9.0, 7.5, 12.0, 8.0
+        9.0, 7.5, 9.5, 7.0
     };
 
     const std::array<Vec3, 3> granite_tints = {
@@ -3814,8 +3814,6 @@ HittableList make_greenhouse_scene() {
     // At the pachira base.
     add_moss("moss_01_d_LOD0", -0.45, 0.02, -5.80, 0.08);
     add_moss("moss_01_g_LOD0", 0.50, 0.02, -5.65, 0.07);
-    add_moss("moss_01_tall_a_LOD0", 0.05, 0.02, -5.45, 0.06);
-    add_moss("moss_01_e_LOD0", -0.20, 0.02, -5.90, 0.075);
 
     // Rear bed ground layer.
     add_moss("moss_01_f_LOD0", -2.55, 0.02, -6.90, 0.09);
@@ -3824,18 +3822,12 @@ HittableList make_greenhouse_scene() {
     add_moss("moss_01_g_LOD0", 1.45, 0.02, -6.95, 0.085);
     add_moss("moss_01_j_LOD0", 2.10, 0.02, -6.80, 0.08);
     add_moss("moss_01_i_LOD0", 2.95, 0.02, -7.00, 0.09);
-    add_moss("moss_01_c_LOD0", -3.20, 0.02, -6.65, 0.07);
-    add_moss("moss_01_tall_b_LOD0", 1.30, 0.02, -7.25, 0.095);
 
     // Along the side wall bases.
     add_moss("moss_01_a_LOD0", -3.30, 0.005, -2.20, 0.075);
-    add_moss("moss_01_b_LOD0", -3.35, 0.005, -4.90, 0.08);
     add_moss("moss_01_f_LOD0", 3.30, 0.005, -4.30, 0.075);
-    add_moss("moss_01_e_LOD0", 3.35, 0.005, -1.10, 0.07);
 
     // Beside the trough.
-    add_moss("moss_01_f_LOD0", 2.45, 0.005, 3.35, 0.07);
-    add_moss("moss_01_h_LOD0", 3.30, 0.005, 2.15, 0.075);
 
     // Layered planting pass: the imported shrub 01 variants knit
     // the bed into a deep understory, ferns climb the wall bases,
@@ -3960,15 +3952,11 @@ HittableList make_greenhouse_scene() {
     // clusters knit the flowers into the bed instead of leaving
     // isolated dots on the gravel.
     add_periwinkle("01", 1.02, 2.30, 0.44, 0.005);
-    add_periwinkle("02", -1.05, 1.90, 0.38, 0.005);
     add_periwinkle("03", 1.08, 0.55, 0.40, 0.005);
-    add_periwinkle("04", -1.20, -0.35, 0.34, 0.005);
     add_periwinkle("05", 1.05, -1.65, 0.38, 0.005);
     add_periwinkle("06", -1.06, -3.35, 0.42, 0.005);
-    add_periwinkle("01", 1.02, -3.70, 0.45, 0.005);
     add_periwinkle("02", -1.20, -6.70, 0.42, 0.02);
     add_periwinkle("03", 2.10, -6.72, 0.40, 0.02);
-    add_periwinkle("04", -0.85, -5.30, 0.42, 0.005);
     add_periwinkle("03", -1.24, 0.58, 0.30, 0.005);
     add_periwinkle("05", -1.22, -0.14, 0.28, 0.005);
 
@@ -4712,16 +4700,6 @@ HittableList make_greenhouse_scene() {
     add_calathea(1.45, -4.90, 0.02);
     add_shrub01("b", 1.30, 2.10, 0.60, 0.02);
     add_shrub01("h", 2.60, -4.30, 0.70, 0.02);
-    add_moss("moss_01_e_LOD0", 1.25, 0.02, -0.60, 0.08);
-    add_moss("moss_01_i_LOD0", 2.20, 0.02, -1.75, 0.085);
-    add_moss("moss_01_c_LOD0", 3.30, 0.02, -0.65, 0.075);
-    add_moss("moss_01_h_LOD0", 1.45, 0.02, -3.90, 0.08);
-    add_moss("moss_01_tall_a_LOD0", 2.85, 0.02, -3.10, 0.075);
-    add_moss("moss_01_f_LOD0", 1.15, 0.02, 1.60, 0.075);
-    add_periwinkle("06", 1.15, -2.80, 0.38, 0.02);
-    add_periwinkle("03", 1.10, 1.30, 0.36, 0.02);
-    add_periwinkle("01", 3.30, 1.20, 0.38, 0.02);
-    add_periwinkle("05", 2.10, 2.85, 0.36, 0.02);
 
     // Entrance corners framed with planted foliage.
     add_shrub01("d", 1.90, 3.40, 0.55, 0.02);
@@ -5080,8 +5058,6 @@ HittableList make_greenhouse_scene() {
     add_weed("d", 3.30, -4.90, 0.30, 0.02);
     add_weed("e", 1.20, -6.35, 0.30, 0.02);
     add_weed("a", 1.10, -3.60, 0.30, 0.02);
-    add_moss("moss_01_tall_a_LOD0", 1.32, 0.02, -2.10, 0.085);
-    add_moss("moss_01_d_LOD0", 2.95, 0.02, -2.95, 0.09);
     // Right bed, front and entrance.
     add_nettle("medium_b", 1.15, 2.60, 0.75, 0.02);
     add_weed("b", 1.75, 3.20, 0.30, 0.02);
@@ -5098,16 +5074,6 @@ HittableList make_greenhouse_scene() {
     add_weed("d", 2.65, -0.35, 0.30, 0.02);
     add_nettle("small_a", -1.30, -3.75, 0.50, 0.02);
     add_nettle("small_b", 2.30, 2.85, 0.50, 0.02);
-    add_periwinkle("01", 1.40, -1.70, 0.36, 0.02);
-    add_periwinkle("04", -1.35, -3.35, 0.36, 0.02);
-    add_moss("moss_01_g_LOD0", -3.10, 0.02, -1.25, 0.085);
-    add_moss("moss_01_h_LOD0", -1.45, 0.02, -3.10, 0.085);
-    add_moss("moss_01_i_LOD0", 2.15, 0.02, -3.05, 0.085);
-    add_moss("moss_01_j_LOD0", 1.60, 0.02, -0.35, 0.085);
-    add_moss("moss_01_a_LOD0", 2.55, 0.02, 1.45, 0.085);
-    add_moss("moss_01_b_LOD0", -1.55, 0.02, -5.95, 0.085);
-    add_moss("moss_01_c_LOD0", 1.05, 0.02, 2.45, 0.085);
-    add_moss("moss_01_d_LOD0", 3.25, 0.02, 2.75, 0.08);
 
     // The round stone cistern with still water, set beside the
     // pachira at the rear display corner (the moss cluster around
@@ -5273,11 +5239,11 @@ HittableList make_greenhouse_scene() {
     add_column_vine(-4.347, -6.00, 1.0, 97);
 
     // Zone fills: left bed fern zone, right bed broadleaf zone,
-    // rear shrub border. Spacing is tight enough that canopies
-    // merge into continuous masses.
-    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.44, 11, 0);
-    fill_bed(1.28, 3.98, -9.85, 3.30, 0.50, 23, 1);
-    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.42, 37, 2);
+    // rear shrub border. Spacing keeps loose clusters with open
+    // floor between them -- continuous canopy walls read as noise.
+    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.62, 11, 0);
+    fill_bed(1.28, 3.98, -9.85, 3.30, 0.72, 23, 1);
+    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.58, 37, 2);
 
     // Side exhibition plinth.
     greenhouse_box(
