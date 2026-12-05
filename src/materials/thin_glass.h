@@ -10,15 +10,23 @@
 
 class ThinGlass final : public Material {
 public:
+    // reflectance_scale models an anti-reflective coating: 1.0 keeps
+    // physical Fresnel reflection, values below it suppress the
+    // stochastic mirror event so coated panes show a clean view
+    // through instead of a noisy double image.
     explicit ThinGlass(
         double index_of_refraction = 1.52,
-        const Vec3& tint = Vec3(0.96, 0.985, 1.0)
+        const Vec3& tint = Vec3(0.96, 0.985, 1.0),
+        double reflectance_scale = 1.0
     )
         : ior_(index_of_refraction),
           tint_(
               std::clamp(tint.x, 0.0, 1.0),
               std::clamp(tint.y, 0.0, 1.0),
               std::clamp(tint.z, 0.0, 1.0)
+          ),
+          reflectance_scale_(
+              std::clamp(reflectance_scale, 0.0, 1.0)
           ) {
         if (!std::isfinite(ior_) || ior_ <= 1.0) {
             throw std::invalid_argument(
@@ -60,7 +68,8 @@ public:
             (ior_ - 1.0) / (ior_ + 1.0);
 
         const double fresnel =
-            math_utils::fresnel_schlick(
+            reflectance_scale_
+            * math_utils::fresnel_schlick(
                 cosine, r0 * r0);
 
         if (Random::random_double() < fresnel) {
@@ -109,7 +118,8 @@ public:
             (ior_ - 1.0) / (ior_ + 1.0);
 
         const double fresnel =
-            math_utils::fresnel_schlick(
+            reflectance_scale_
+            * math_utils::fresnel_schlick(
                 cosine, r0 * r0);
 
         return tint_ * (1.0 - fresnel);
@@ -118,4 +128,5 @@ public:
 private:
     double ior_;
     Vec3 tint_;
+    double reflectance_scale_;
 };

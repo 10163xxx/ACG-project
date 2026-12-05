@@ -24,7 +24,7 @@ public:
     // the roof glazing and the dense foliage BVH. Eight samples
     // with MIS stays unbiased; the extra soft-sky shadow noise
     // lands well inside what the a-trous denoiser removes.
-    static constexpr int ENVIRONMENT_LIGHT_SAMPLES = 8;
+    static constexpr int ENVIRONMENT_LIGHT_SAMPLES = 16;
     static constexpr int VOLUME_LIGHT_SAMPLES = 1;
     static constexpr int BSDF_SAMPLES = 1;
 

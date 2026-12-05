@@ -2611,8 +2611,10 @@ HittableList make_greenhouse_scene() {
         0.3
     );
 
+    // Painted steel, not raw metal: the paint layer is dielectric,
+    // so the frame does not mirror the noisy environment specular.
     auto iron = std::make_shared<PrincipledBSDF>(
-        Vec3(0.045, 0.095, 0.065), 0.45, 0.48);
+        Vec3(0.045, 0.095, 0.065), 0.0, 0.48);
 
     auto copper = std::make_shared<PrincipledBSDF>(
         Vec3(0.20, 0.12, 0.075), 0.0, 0.78);
@@ -2630,6 +2632,23 @@ HittableList make_greenhouse_scene() {
     auto glass_pane_weathered = std::make_shared<ThinGlass>(
         1.58,
         Vec3(0.82, 0.92, 0.87)
+    );
+
+    // Side and rear walls use AR-coated panes: physical glass
+    // superimposes a stochastic mirror image of the bright
+    // interior over the view through, which reads as dirt at
+    // render distance. Vivarium-style coated glass keeps the
+    // planting visible.
+    auto glass_pane_wall = std::make_shared<ThinGlass>(
+        1.58,
+        Vec3(0.88, 0.95, 0.92),
+        0.10
+    );
+
+    auto glass_pane_wall_weathered = std::make_shared<ThinGlass>(
+        1.58,
+        Vec3(0.82, 0.92, 0.87),
+        0.10
     );
 
     // The concrete floor is a single slab at y = 0. The pond is dug
@@ -2890,7 +2909,8 @@ HittableList make_greenhouse_scene() {
             const Vec3 pane_v(0.0, pane_height, 0.0);
 
             const auto pane_material =
-                ((zi + yi) % 2 == 0) ? glass_pane : glass_pane_weathered;
+                ((zi + yi) % 2 == 0) ? glass_pane_wall
+                                     : glass_pane_wall_weathered;
 
             world.add(std::make_shared<Quad>(
                 Vec3(side_glass_left_x, y_start, z_start),
@@ -2947,7 +2967,7 @@ HittableList make_greenhouse_scene() {
         Vec3(-4.347, 0.72, -11.32),
         Vec3(8.694, 0.0, 0.0),
         Vec3(0.0, 3.18, 0.0),
-        glass_pane
+        glass_pane_wall
     ));
 
     // Roof glazing: left slope.
