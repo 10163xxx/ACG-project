@@ -2545,31 +2545,33 @@ HittableList make_greenhouse_scene() {
     // pieced-together dressed stone. The tones sit darker than the
     // surrounding concrete so plants and pale joints read against
     // the path.
+    // Gray-brown family, tone-on-tone: the four variants differ
+    // mainly in lightness and warmth, so slabs read as siblings
+    // instead of unrelated stones. The mottle is low-frequency
+    // with a narrow range -- per-slab texture is a hint, not a
+    // black-and-white speckle field.
     const std::array<Vec3, 4> granite_lo = {
-        Vec3(0.105, 0.098, 0.088),
-        Vec3(0.092, 0.088, 0.080),
-        Vec3(0.118, 0.108, 0.092),
-        Vec3(0.098, 0.094, 0.086)
+        Vec3(0.126, 0.115, 0.101),
+        Vec3(0.115, 0.107, 0.093),
+        Vec3(0.138, 0.126, 0.110),
+        Vec3(0.121, 0.112, 0.099)
     };
 
     const std::array<Vec3, 4> granite_hi = {
-        Vec3(0.170, 0.162, 0.148),
-        Vec3(0.148, 0.142, 0.132),
-        Vec3(0.192, 0.180, 0.158),
-        Vec3(0.152, 0.146, 0.136)
+        Vec3(0.186, 0.173, 0.151),
+        Vec3(0.172, 0.160, 0.142),
+        Vec3(0.198, 0.183, 0.159),
+        Vec3(0.178, 0.166, 0.147)
     };
 
-    // Scales tuned so the albedo mottle carries the visible
-    // granite grain: the denoiser preserves albedo detail exactly,
-    // while bump shading gets smoothed by the filter.
     const std::array<double, 4> granite_scale = {
-        9.0, 7.5, 9.5, 7.0
+        4.5, 4.0, 5.0, 4.2
     };
 
     const std::array<Vec3, 3> granite_tints = {
         Vec3(1.0, 1.0, 1.0),
-        Vec3(0.74, 0.78, 0.84),
-        Vec3(1.16, 1.11, 1.02)
+        Vec3(0.96, 0.93, 0.90),
+        Vec3(1.04, 1.01, 0.95)
     };
 
     std::vector<std::shared_ptr<const Material>> stone_path_materials;
@@ -2593,7 +2595,7 @@ HittableList make_greenhouse_scene() {
                         granite_tints[tint]
                     ),
                     slab_bump_texture,
-                    0.45
+                    0.18
                 )
             );
         }
@@ -3549,9 +3551,9 @@ HittableList make_greenhouse_scene() {
     // planting inside is layered and irregular so it reads as a
     // curated garden border rather than a nursery row.
     auto bed_soil_texture = std::make_shared<PerlinNoiseTexture>(
-        Vec3(0.075, 0.052, 0.034),
-        Vec3(0.185, 0.13, 0.085),
-        5.0,
+        Vec3(0.098, 0.072, 0.048),
+        Vec3(0.160, 0.120, 0.082),
+        3.5,
         2,
         731
     );
@@ -3572,7 +3574,7 @@ HittableList make_greenhouse_scene() {
     auto bed_soil = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(bed_soil_texture),
         soil_bump_texture,
-        0.45
+        0.35
     );
 
     const auto add_bed_segment = [&](
@@ -4357,7 +4359,7 @@ HittableList make_greenhouse_scene() {
     auto lily_pad = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(lily_pad_texture),
         lily_pad_height,
-        0.22
+        0.15
     );
 
     const auto add_lily_pad = [&](double x, double z, double radius) {

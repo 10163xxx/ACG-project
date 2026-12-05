@@ -113,8 +113,8 @@ waterline = np.exp(-((radius - 0.995) / 0.05) ** 2)
 # Glaucous base: darker and bluer than the water so pads separate.
 base = np.zeros((SIZE, SIZE, 3))
 
-green_dark = np.array([0.085, 0.165, 0.070])
-green_light = np.array([0.190, 0.320, 0.135])
+green_dark = np.array([0.062, 0.125, 0.050])
+green_light = np.array([0.150, 0.270, 0.100])
 
 t = np.clip(0.20 + 0.40 * mottle + 0.25 * mottle_blotch, 0.0, 1.0)
 base = (1.0 - t)[..., None] * green_dark + t[..., None] * green_light
