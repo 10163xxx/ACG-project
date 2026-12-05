@@ -2593,7 +2593,7 @@ HittableList make_greenhouse_scene() {
                         granite_tints[tint]
                     ),
                     slab_bump_texture,
-                    0.65
+                    0.45
                 )
             );
         }
@@ -3572,7 +3572,7 @@ HittableList make_greenhouse_scene() {
     auto bed_soil = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(bed_soil_texture),
         soil_bump_texture,
-        0.8
+        0.45
     );
 
     const auto add_bed_segment = [&](
@@ -5282,7 +5282,17 @@ HittableList make_greenhouse_scene() {
 
     // The imported gothic statue on a wide stone pedestal at the
     // inner edge of the right bed, framed by the walkway: the
-    // sculptural centrepiece of the mid ground.
+    // sculptural centrepiece of the mid ground. The pedestal uses
+    // its own lightly-bumped stone: the shared bumped stone
+    // material stretches its texture into harsh vertical striping
+    // on the tall prism sides.
+    auto pedestal_stone = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.36, 0.31, 0.23), 0.0, 0.72),
+        stone_bump_texture,
+        0.10
+    );
+
     greenhouse_add_octagon_prism(
         world,
         1.50,
@@ -5290,7 +5300,7 @@ HittableList make_greenhouse_scene() {
         1.15,
         -0.70,
         0.380,
-        stone
+        pedestal_stone
     );
 
     // The statue uses the imported normal map for surface detail:
@@ -5298,8 +5308,8 @@ HittableList make_greenhouse_scene() {
     // normal-mapped stone material below.
     auto pedestal_cap = std::make_shared<PrincipledBSDF>(
         Vec3(0.30, 0.19, 0.11),
-        1.0,
-        0.45
+        0.30,
+        0.55
     );
 
     greenhouse_add_octagon_prism(
