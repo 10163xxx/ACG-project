@@ -55,7 +55,7 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // The forest sky only fills the shadows; the sun carries
         // the highlights. A slight aperture gives photographic DOF
         // with the foreground pond kept near the focal plane.
-        s.environment_intensity = 0.55;
+        s.environment_intensity = 0.70;
         aperture = 0.015;
         focus = 5.5;
     } else {

@@ -5292,7 +5292,7 @@ HittableList make_greenhouse_scene() {
         std::make_shared<PrincipledBSDF>(
             Vec3(0.36, 0.31, 0.23), 0.0, 0.72),
         stone_bump_texture,
-        0.10
+        0.04
     );
 
     greenhouse_add_octagon_prism(
@@ -5336,18 +5336,22 @@ HittableList make_greenhouse_scene() {
     // reads against the bright glazing behind it.
     // Multi-layer: an oxide clearcoat layer over the normal-mapped
     // bronze base, composed through the decorator stack.
+    // Satin aged bronze: the base darkens and roughens so direct
+    // sun no longer blows the figure out, and the oxide coat turns
+    // from mirror gloss to a soft sheen that keeps the normal-mapped
+    // surface detail readable.
     auto statue_material = std::make_shared<ClearcoatMaterial>(
         std::make_shared<NormalMappedMaterial>(
             std::make_shared<PrincipledBSDF>(
-                Vec3(0.44, 0.28, 0.15),
+                Vec3(0.30, 0.19, 0.10),
                 1.0,
-                0.38
+                0.50
             ),
             statue_normal,
             0.85
         ),
         1.5,
-        0.12
+        0.28
     );
 
     world.add(greenhouse_load_plant_obj(
