@@ -4672,6 +4672,16 @@ HittableList make_greenhouse_scene() {
     add_bed_stone(0.90, -5.40, 0.06);
     add_bed_stone(-1.10, -5.50, 0.05);
 
+    // Right bed infill: the open stretches between the statue and
+    // the rear border carry a mid layer of shrubs and ferns so the
+    // soil reads as planted, with the tall accents kept sparse.
+    add_shrub02("b", 1.80, -0.90, 0.85, 0.02);
+    add_shrub02("d", 2.55, -1.40, 0.90, 0.02);
+    add_ground_fern(2.25, -0.20, 0.75, 0.02);
+    add_ground_fern(1.90, -2.60, 0.80, 0.02);
+    add_nettle("medium_b", 2.60, 0.60, 0.60, 0.02);
+    add_nettle("small_a", 1.65, 0.25, 0.55, 0.02);
+
     // Specular sun: a small emissive disc far along the key light's
     // direction, outside the glazing. The point light carries the
     // diffuse sun through next-event estimation, but specular
@@ -4723,9 +4733,7 @@ HittableList make_greenhouse_scene() {
 
     // Left bed planting: ferns rising out of the ground layer.
     add_ground_fern(-3.15, 0.55, 0.75, 0.02);
-    add_ground_fern(-3.15, -2.20, 0.70, 0.02);
     add_ground_fern(-2.85, -3.55, 0.80, 0.02);
-    add_ground_fern(-3.20, -5.05, 0.95, 0.02);
     add_ground_fern(-3.15, 2.60, 0.85, 0.02);
     add_moss("moss_01_f_LOD0", -3.50, 0.02, 0.28, 0.08);
     add_moss("moss_01_d_LOD0", -1.35, 0.02, -1.90, 0.08);
@@ -5285,8 +5293,8 @@ HittableList make_greenhouse_scene() {
     // Zone fills: left bed fern zone, right bed broadleaf zone,
     // rear shrub border. Spacing keeps loose clusters with open
     // floor between them -- continuous canopy walls read as noise.
-    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.62, 11, 0);
-    fill_bed(1.28, 3.98, -9.85, 3.30, 0.72, 23, 1);
+    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.75, 11, 0);
+    fill_bed(1.28, 3.98, -9.85, 3.30, 0.60, 23, 1);
     fill_bed(-3.60, 3.60, -10.85, -9.95, 0.58, 37, 2);
 
     // Side exhibition plinth.
