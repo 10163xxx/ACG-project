@@ -4650,6 +4650,28 @@ HittableList make_greenhouse_scene() {
     add_bed_fern(-3.50, 0.62, 0.45);
     add_bed_fern(-2.62, -1.05, 0.36);
 
+    // Bed-edge transition: moss ribbons and small stone clusters
+    // mark where dense planting relaxes into open soil, so the
+    // bare patches read as tended ground instead of gaps.
+    add_moss("moss_01_f_LOD0", 1.32, 0.02, 2.55, 0.075);
+    add_moss("moss_01_g_LOD0", 1.30, 0.02, 1.35, 0.07);
+    add_moss("moss_01_a_LOD0", 1.35, 0.02, -0.85, 0.07);
+    add_moss("moss_01_c_LOD0", 1.30, 0.02, -2.20, 0.075);
+    add_moss("moss_01_b_LOD0", -1.32, 0.02, 1.35, 0.07);
+    add_moss("moss_01_d_LOD0", -1.35, 0.02, -1.05, 0.07);
+    add_moss("moss_01_e_LOD0", -1.30, 0.02, -2.30, 0.07);
+    add_moss("moss_01_h_LOD0", -1.90, 0.02, -5.55, 0.07);
+    add_moss("moss_01_i_LOD0", 0.30, 0.02, -5.60, 0.07);
+    add_moss("moss_01_j_LOD0", 1.60, 0.02, -5.50, 0.07);
+
+    add_bed_stone(1.90, 2.50, 0.06);
+    add_bed_stone(2.15, 2.20, 0.05);
+    add_bed_stone(1.75, 1.70, 0.055);
+    add_bed_stone(-1.60, 1.80, 0.06);
+    add_bed_stone(-1.50, 2.30, 0.05);
+    add_bed_stone(0.90, -5.40, 0.06);
+    add_bed_stone(-1.10, -5.50, 0.05);
+
     // Specular sun: a small emissive disc far along the key light's
     // direction, outside the glazing. The point light carries the
     // diffuse sun through next-event estimation, but specular
