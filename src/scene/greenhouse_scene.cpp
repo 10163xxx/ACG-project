@@ -4641,9 +4641,7 @@ HittableList make_greenhouse_scene() {
     // grows in.
     add_nettle("tall_a", -3.32, -1.30, 0.95, 0.02);
     add_nettle("tall_b", -0.85, -1.12, 1.05, 0.02);
-    add_nettle("medium_a", -3.55, 0.85, 0.80, 0.02);
     add_nettle("tall_a", -1.02, 1.22, 0.90, 0.02);
-    add_nettle("medium_a", -3.15, -0.45, 0.75, 0.02);
 
     add_bed_fern(-2.50, -1.52, 0.42);
     add_bed_fern(-1.15, 1.15, 0.38);
@@ -4671,6 +4669,13 @@ HittableList make_greenhouse_scene() {
     add_bed_stone(-1.50, 2.30, 0.05);
     add_bed_stone(0.90, -5.40, 0.06);
     add_bed_stone(-1.10, -5.50, 0.05);
+
+    // Front-right bed: the strip nearest the camera reads sparse
+    // against the walkway, so it keeps a light planting of its own.
+    add_shrub02("c", 1.55, 2.75, 0.70, 0.02);
+    add_ground_fern(2.30, 2.75, 0.70, 0.02);
+    add_nettle("small_b", 1.45, 1.10, 0.50, 0.02);
+    add_nettle("small_a", 1.60, 1.00, 0.50, 0.02);
 
     // Right bed infill: the open stretches between the statue and
     // the rear border carry a mid layer of shrubs and ferns so the
@@ -4949,9 +4954,11 @@ HittableList make_greenhouse_scene() {
                     std::abs(px) > 3.10;
 
                 if (zone == 0) {
-                    // Fern bed: ferns dominate, nettle and weed
-                    // knit the ground between them.
-                    if (pick_c < 0.50) {
+                    // Fern bed: ferns dominate, nettle knits the
+                    // ground between them, and weeds stay rare --
+                    // their spiky silhouettes pile up fast near the
+                    // boulder group.
+                    if (pick_c < 0.55) {
                         const double height =
                             near_wall
                                 ? 0.75 + 0.20 * pick_b
@@ -4963,7 +4970,7 @@ HittableList make_greenhouse_scene() {
                             height,
                             0.02
                         );
-                    } else if (pick_c < 0.75) {
+                    } else if (pick_c < 0.87) {
                         add_nettle(
                             (pick_a < 0.5)
                                 ? "small_a"
