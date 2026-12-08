@@ -2624,16 +2624,20 @@ HittableList make_greenhouse_scene() {
     // Thin architectural glazing.
     // This material is designed for open Quad surfaces,
     // not closed dielectric volumes.
+    // Roof panes are also AR-coated: physical glass mirrored the
+    // interior planting onto the sky as floating leaf rosettes.
     auto glass_pane = std::make_shared<ThinGlass>(
         1.58,
-        Vec3(0.88, 0.95, 0.92)
+        Vec3(0.88, 0.95, 0.92),
+        0.10
     );
 
     // Weathered panes alternate with clean ones so the glazing
     // reads as individual sheets of glass rather than open air.
     auto glass_pane_weathered = std::make_shared<ThinGlass>(
         1.58,
-        Vec3(0.82, 0.92, 0.87)
+        Vec3(0.82, 0.92, 0.87),
+        0.10
     );
 
     // Side and rear walls use AR-coated panes: physical glass
@@ -2851,12 +2855,26 @@ HittableList make_greenhouse_scene() {
     greenhouse_box(world, Vec3(-4.6, 0, -11.5), Vec3(-4.278, .62, 4), stone);
     greenhouse_box(world, Vec3(4.278, 0, -11.5), Vec3(4.6, .62, 4), stone);
 
-    // Side columns and transverse ties.
+    // Side columns: composite posts -- a stone plinth rising out of
+    // the knee band, a painted steel shaft, and a steel capital that
+    // ties into the top rail. Plain full-height boxes read as flat
+    // green sticks; the three-part profile gives them architecture.
     for (int z = 3; z >= -9; z -= 3) {
-        greenhouse_box(world, Vec3(-4.462, .62, z - .11),
-            Vec3(-4.232, 4.05, z + .11), iron);
-        greenhouse_box(world, Vec3(4.232, .62, z - .11),
-            Vec3(4.462, 4.05, z + .11), iron);
+        greenhouse_box(world, Vec3(-4.6, 0.62, z - .11),
+            Vec3(-4.222, .90, z + .11), stone);
+        greenhouse_box(world, Vec3(4.222, 0.62, z - .11),
+            Vec3(4.6, .90, z + .11), stone);
+
+        greenhouse_box(world, Vec3(-4.462, .90, z - .11),
+            Vec3(-4.232, 3.91, z + .11), iron);
+        greenhouse_box(world, Vec3(4.232, .90, z - .11),
+            Vec3(4.462, 3.91, z + .11), iron);
+
+        greenhouse_box(world, Vec3(-4.472, 3.91, z - .11),
+            Vec3(-4.222, 4.12, z + .11), iron);
+        greenhouse_box(world, Vec3(4.222, 3.91, z - .11),
+            Vec3(4.472, 4.12, z + .11), iron);
+
         greenhouse_box(world, Vec3(-4.393, 3.82, z - .075),
             Vec3(4.393, 4.02, z + .075), iron);
     }
@@ -2930,6 +2948,26 @@ HittableList make_greenhouse_scene() {
         }
     }
 
+    // Solid painted-steel spandrels replace the bottom pane row:
+    // real conservatories ground their glazing this way, and the
+    // opaque band removes the eye-level reflection grime while
+    // speeding the render up (no stochastic glass passage on the
+    // shadow rays that graze the base band).
+    for (std::size_t zi = 0; zi + 1 < pane_z.size(); ++zi) {
+        greenhouse_box(
+            world,
+            Vec3(side_glass_left_x - 0.03, 0.76, pane_z[zi]),
+            Vec3(side_glass_left_x + 0.03, 1.70, pane_z[zi + 1]),
+            iron
+        );
+        greenhouse_box(
+            world,
+            Vec3(side_glass_right_x - 0.03, 0.76, pane_z[zi]),
+            Vec3(side_glass_right_x + 0.03, 1.70, pane_z[zi + 1]),
+            iron
+        );
+    }
+
     // Vertical side-wall mullions.
     for (int z = 2; z >= -10; z -= 2) {
         greenhouse_box(
@@ -2964,13 +3002,21 @@ HittableList make_greenhouse_scene() {
         );
     }
 
-    // Rear wall glazing.
+    // Rear wall glazing with a solid painted-steel spandrel below
+    // it, matching the side walls.
     world.add(std::make_shared<Quad>(
-        Vec3(-4.347, 0.72, -11.32),
+        Vec3(-4.347, 1.20, -11.32),
         Vec3(8.694, 0.0, 0.0),
-        Vec3(0.0, 3.18, 0.0),
+        Vec3(0.0, 2.70, 0.0),
         glass_pane_wall
     ));
+
+    greenhouse_box(
+        world,
+        Vec3(-4.385, 0.62, -11.36),
+        Vec3(4.385, 1.20, -11.28),
+        iron
+    );
 
     // Roof glazing: left slope.
     world.add(std::make_shared<Quad>(
@@ -3322,57 +3368,9 @@ HittableList make_greenhouse_scene() {
         0.62
     );
 
-    greenhouse_add_hanging_basket(
-        world,
-        -1.60,
-        3.00,
-        3.82,
-        basket_weave,
-        iron,
-        fern_soil,
-        vine_a,
-        vine_b,
-        11
-    );
 
-    greenhouse_add_hanging_basket(
-        world,
-        1.60,
-        0.00,
-        3.82,
-        basket_weave,
-        iron,
-        fern_soil,
-        vine_a,
-        vine_b,
-        29
-    );
 
-    greenhouse_add_hanging_basket(
-        world,
-        -1.60,
-        -3.00,
-        3.82,
-        basket_weave,
-        iron,
-        fern_soil,
-        vine_a,
-        vine_b,
-        47
-    );
 
-    greenhouse_add_hanging_basket(
-        world,
-        1.60,
-        -6.00,
-        3.82,
-        basket_weave,
-        iron,
-        fern_soil,
-        vine_a,
-        vine_b,
-        71
-    );
 
     // Wooden specimen display bench along the front-left wall.
     // Iron legs carry slatted timber tops holding a small curated
@@ -3551,8 +3549,8 @@ HittableList make_greenhouse_scene() {
     // planting inside is layered and irregular so it reads as a
     // curated garden border rather than a nursery row.
     auto bed_soil_texture = std::make_shared<PerlinNoiseTexture>(
-        Vec3(0.098, 0.072, 0.048),
-        Vec3(0.160, 0.120, 0.082),
+        Vec3(0.108, 0.080, 0.055),
+        Vec3(0.145, 0.108, 0.075),
         3.5,
         2,
         731
@@ -3574,7 +3572,7 @@ HittableList make_greenhouse_scene() {
     auto bed_soil = std::make_shared<BumpMappedMaterial>(
         std::make_shared<Lambertian>(bed_soil_texture),
         soil_bump_texture,
-        0.35
+        0.22
     );
 
     const auto add_bed_segment = [&](
@@ -3955,9 +3953,7 @@ HittableList make_greenhouse_scene() {
     add_shrub01("b", 0.00, -6.88, 0.70, 0.02);
     add_shrub01("c", -1.68, -7.12, 0.75, 0.02);
     add_shrub01("d", 1.70, -7.02, 0.80, 0.02);
-    add_shrub01("e", -3.15, -7.18, 0.60, 0.02);
     add_shrub01("a", 2.85, -7.05, 0.72, 0.02);
-    add_shrub01("h", -2.85, -7.32, 0.55, 0.02);
     add_shrub01("i", 1.78, -7.22, 0.50, 0.02);
 
     // Side wall bases: ferns rise over the moss layer.
@@ -4644,9 +4640,9 @@ HittableList make_greenhouse_scene() {
     add_nettle("tall_a", -1.02, 1.22, 0.90, 0.02);
 
     add_bed_fern(-2.50, -1.52, 0.42);
-    add_bed_fern(-1.15, 1.15, 0.38);
+    add_bed_fern(-1.02, 1.32, 0.38);
     add_bed_fern(-3.50, 0.62, 0.45);
-    add_bed_fern(-2.62, -1.05, 0.36);
+    add_bed_fern(-2.68, -1.14, 0.36);
 
     // Bed-edge transition: moss ribbons and small stone clusters
     // mark where dense planting relaxes into open soil, so the
@@ -5094,7 +5090,6 @@ HittableList make_greenhouse_scene() {
     add_nettle("medium_b", -1.60, -4.85, 0.75, 0.02);
     add_shrub02("a", -3.25, -3.90, 0.95, 0.02);
     add_shrub02("b", -1.75, -3.85, 0.85, 0.02);
-    add_shrub02("c", -2.35, -6.35, 1.05, 0.02);
     add_shrub02("d", -1.30, -6.30, 0.90, 0.02);
     add_weed("a", -1.45, -4.35, 0.35, 0.02);
     add_weed("c", -1.55, -5.55, 0.32, 0.02);
