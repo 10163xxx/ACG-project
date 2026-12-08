@@ -2624,12 +2624,14 @@ HittableList make_greenhouse_scene() {
     // Thin architectural glazing.
     // This material is designed for open Quad surfaces,
     // not closed dielectric volumes.
-    // Roof panes are also AR-coated: physical glass mirrored the
-    // interior planting onto the sky as floating leaf rosettes.
+    // Roof panes carry a partial coating: physical glass mirrored
+    // the interior planting onto the sky as floating leaf rosettes,
+    // but full AR also kills the sky mirror that makes the pond
+    // read as water. 0.35 keeps a soft sky reflection.
     auto glass_pane = std::make_shared<ThinGlass>(
         1.58,
         Vec3(0.88, 0.95, 0.92),
-        0.10
+        0.35
     );
 
     // Weathered panes alternate with clean ones so the glazing
@@ -2637,7 +2639,7 @@ HittableList make_greenhouse_scene() {
     auto glass_pane_weathered = std::make_shared<ThinGlass>(
         1.58,
         Vec3(0.82, 0.92, 0.87),
-        0.10
+        0.35
     );
 
     // Side and rear walls use AR-coated panes: physical glass
