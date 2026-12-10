@@ -10,6 +10,11 @@ param(
 
     [string]$ObjPath = "assets\tests\models\test_model.obj",
 
+    # Final-deliverable resolution override, e.g. -Resolution 1920x1080.
+    # The factory defaults stay small for quick iteration; final
+    # greenhouse renders are made at 1920x1080 through this switch.
+    [string]$Resolution = "",
+
     [switch]$Build,
 
     [switch]$Preview,
@@ -24,6 +29,10 @@ if ($Preview -and $Draft) {
 
 if (($Preview -or $Draft) -and $Scene -ne "Greenhouse") {
     throw "Preview and Draft are currently for Greenhouse only."
+}
+
+if ($Resolution -and $Resolution -notmatch '^\d+x\d+$') {
+    throw "Resolution must look like 1920x1080."
 }
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $Renderer = Join-Path $ProjectRoot "build\$Config\path_tracer.exe"
@@ -87,6 +96,11 @@ if ($Draft) {
 if ($Preview) {
     $RenderArgs += "--preview"
     $PpmName += "_preview"
+}
+
+if ($Resolution) {
+    $parts = $Resolution.Split("x")
+    $RenderArgs += @("--width", $parts[0], "--height", $parts[1])
 }
 
 $Ppm = Join-Path $ProjectRoot "results\renders\$PpmName.ppm"
