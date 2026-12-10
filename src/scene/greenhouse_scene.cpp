@@ -3182,15 +3182,16 @@ HittableList make_greenhouse_scene() {
         );
 
     // Anthurium: the main botanical subject on the exhibition
-    // plinth. The asset packs six plant variants side by side, so
-    // the placement selects one -- loading the whole row scaled it
-    // ~5x to reach the target height and spread giant fronds clear
+    // plinth. A real potted anthurium stands under a metre, so the
+    // specimen stays at bench-plant scale. The asset packs six plant
+    // variants side by side, so the placement selects one -- loading
+    // the whole row scaled it ~5x and spread giant fronds clear
     // across the greenhouse.
     world.add(greenhouse_load_plant_obj(
         "assets/anthurium_botany_01_2k.blend/"
         "anthurium_botany_01_2k.obj",
         anthurium_fallback,
-        2.35,
+        1.05,
         Vec3(2.185, 0.82, -2.70),
         { "anthurium_botany_01_b" }
     ));
@@ -4885,6 +4886,69 @@ HittableList make_greenhouse_scene() {
     // bed so densely that the ground reads as pure foliage. Every
     // cell picks a species from the zone palette and skips the
     // keep-out areas (pond, plinth, trough, bench, walkway).
+    // Bed keep-outs shared by every ground-fill pass: pond, rockery,
+    // pedestals, trough, bench, planters, walkway and curbs.
+    const auto bed_point_blocked = [&](double px, double pz) {
+        // Pond and its stone kerb.
+        const double pond_dx = px + 2.10;
+        const double pond_dz = pz;
+
+        if (pond_dx * pond_dx + pond_dz * pond_dz < 4.15) {
+            return true;
+        }
+
+        // Rockery massed behind the pond rim.
+        if (px > -3.90 && px < -1.72 &&
+            pz > -3.00 && pz < -1.45) {
+            return true;
+        }
+
+        // Stacked-stone sculpture pedestal.
+        const double sculpture_dx = px - 1.42;
+        const double sculpture_dz = pz + 0.70;
+
+        if (sculpture_dx * sculpture_dx
+                + sculpture_dz * sculpture_dz < 0.42) {
+            return true;
+        }
+
+        // Exhibition plinth.
+        if (px > 1.32 && px < 3.05 &&
+            pz > -3.45 && pz < -1.95) {
+            return true;
+        }
+
+        // Water trough.
+        if (px > 2.99 && px < 4.16 &&
+            pz > 2.20 && pz < 3.42) {
+            return true;
+        }
+
+        // Display bench.
+        if (px > -4.10 && px < -2.35 &&
+            pz > 1.15 && pz < 3.30) {
+            return true;
+        }
+
+        // Monstera planter and pachira pot.
+        const double monstera_dx = px - 2.70;
+        const double monstera_dz = pz - 1.55;
+
+        if (monstera_dx * monstera_dx
+                + monstera_dz * monstera_dz < 1.15) {
+            return true;
+        }
+
+        const double pachira_dz = pz + 6.15;
+
+        if (px * px + pachira_dz * pachira_dz < 0.60) {
+            return true;
+        }
+
+        // Walkway and stone curbs.
+        return std::abs(px) < 1.25;
+    };
+
     const auto fill_bed = [&](
         double x0,
         double x1,
@@ -4962,65 +5026,9 @@ HittableList make_greenhouse_scene() {
                 const double pz =
                     z + (pick_b - 0.5) * 0.30;
 
-                // Keep-out: pond and its stone kerb.
-                const double pond_dx = px + 2.10;
-                const double pond_dz = pz;
-
-                if (pond_dx * pond_dx
-                        + pond_dz * pond_dz < 4.15) {
-                    continue;
-                }
-
-                // Keep-out: rockery massed behind the pond rim.
-                if (px > -3.90 && px < -1.72 &&
-                    pz > -3.00 && pz < -1.45) {
-                    continue;
-                }
-
-                // Keep-out: stacked-stone sculpture pedestal.
-                const double sculpture_dx = px - 1.42;
-                const double sculpture_dz = pz + 0.70;
-
-                if (sculpture_dx * sculpture_dx
-                        + sculpture_dz * sculpture_dz < 0.42) {
-                    continue;
-                }
-
-                // Keep-out: exhibition plinth.
-                if (px > 1.32 && px < 3.05 &&
-                    pz > -3.45 && pz < -1.95) {
-                    continue;
-                }
-
-                // Keep-out: water trough.
-                if (px > 2.99 && px < 4.16 &&
-                    pz > 2.20 && pz < 3.42) {
-                    continue;
-                }
-
-                // Keep-out: display bench.
-                if (px > -4.10 && px < -2.35 &&
-                    pz > 1.15 && pz < 3.30) {
-                    continue;
-                }
-
-                // Keep-out: monstera planter and pachira pot.
-                const double monstera_dx = px - 2.70;
-                const double monstera_dz = pz - 1.55;
-
-                if (monstera_dx * monstera_dx
-                        + monstera_dz * monstera_dz < 1.15) {
-                    continue;
-                }
-
-                const double pachira_dz = pz + 6.15;
-
-                if (px * px + pachira_dz * pachira_dz < 0.60) {
-                    continue;
-                }
-
-                // Keep-out: walkway and stone curbs.
-                if (std::abs(px) < 1.25) {
+                // Keep-out: pond, rockery, pedestals, trough, bench,
+                // planters, walkway (shared helper).
+                if (bed_point_blocked(px, pz)) {
                     continue;
                 }
 
@@ -5343,6 +5351,80 @@ HittableList make_greenhouse_scene() {
     // Zone fills: left bed nettle zone, right bed broadleaf zone,
     // rear shrub border. Spacing keeps loose clusters with open
     // floor between them -- continuous canopy walls read as noise.
+    // Ground-cover layer: broad moss mats and low fine clumps tile
+    // the beds below the mid-story so only small patches of soil
+    // peek through.
+    const auto fill_ground_cover = [&](
+        double x0,
+        double x1,
+        double z0,
+        double z1,
+        double spacing,
+        int seed
+    ) {
+        int column_index = 0;
+
+        for (double z = z0; z <= z1 + 1e-9; z += spacing) {
+            int row_index = 0;
+
+            for (double x = x0; x <= x1 + 1e-9; x += spacing) {
+                const auto pick = [&](int index) {
+                    const double value = std::sin(
+                        static_cast<double>(seed) * 12.9898
+                        + static_cast<double>(column_index) * 127.1
+                        + static_cast<double>(row_index) * 311.7
+                        + static_cast<double>(index) * 74.7
+                    ) * 43758.5453;
+
+                    return value - std::floor(value);
+                };
+
+                ++row_index;
+
+                const double px =
+                    x + (pick(0) - 0.5) * 0.34;
+                const double pz =
+                    z + (pick(1) - 0.5) * 0.34;
+
+                if (bed_point_blocked(px, pz)) {
+                    continue;
+                }
+
+                static const char* const clumps[] = {
+                    "moss_01_c_LOD0", "moss_01_f_LOD0",
+                    "moss_01_g_LOD0", "moss_01_a_LOD0",
+                    "moss_01_d_LOD0", "moss_01_e_LOD0"
+                };
+
+                if (pick(2) < 0.66) {
+                    add_moss(
+                        clumps[static_cast<int>(pick(3) * 5.99) % 6],
+                        px,
+                        0.02,
+                        pz,
+                        0.20 + 0.14 * pick(4)
+                    );
+                }
+
+                if (pick(5) < 0.58) {
+                    const char* grass = (pick(6) < 0.34)
+                        ? "g"
+                        : (pick(6) < 0.67)
+                            ? "h"
+                            : "i";
+
+                    add_shrub01(grass, px, pz,
+                        0.28 + 0.18 * pick(7), 0.02);
+                }
+            }
+
+            ++column_index;
+        }
+    };
+
+    fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.45, 41);
+    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.45, 53);
+    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.45, 67);
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.75, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.60, 23, 1);
     fill_bed(-3.60, 3.60, -10.85, -9.95, 0.58, 37, 2);
