@@ -801,97 +801,50 @@ private:
         return triangles;
     }
 
-    // Split the parsed mesh into connected components (faces joined
-    // through shared vertex indices) and shift every component so its
-    // own minimum y equals the global minimum y. Multi-plant clumps
-    // are authored with their sub-plants at different heights; per-
-    // component alignment grounds each plant at the same level, so
-    // none of them floats after placement.
-    static void align_component_bases(ParsedObj& parsed) {
-        const std::size_t face_count = parsed.faces.size();
+    // Ground the selected object set on a low quantile of its vertex
+    // y distribution: shift everything together so the quantile lands
+    // at zero. Botanical assets pack one plant per `o` object (either
+    // whole-plant variants side by side, or the parts of a single
+    // plant), and the scene selects the objects forming the unit it
+    // wants. Grounding the selection as a whole keeps that unit's
+    // internal arrangement -- a fern's arching fronds stay on the
+    // plant; a potted plant keeps its pot under its leaves. Grounding
+    // per connected component instead would flatten every frond onto
+    // the soil, and grounding on the raw minimum would leave the
+    // visible mass hovering on sparse drooping tips: the quantile
+    // tracks the true base for both sparse-tip and dense-base
+    // models. The scene anchors this quantile level (y = 0) at its
+    // requested base position.
+    static void ground_selection(ParsedObj& parsed) {
+        std::vector<double> vertex_ys;
 
-        if (face_count == 0) {
+        for (const TriangleMesh::Face& face : parsed.faces) {
+            for (const std::size_t vertex_index : face) {
+                vertex_ys.push_back(
+                    parsed.vertices[vertex_index].y
+                );
+            }
+        }
+
+        if (vertex_ys.empty()) {
             return;
         }
 
-        // Union-find over faces, joined through shared vertices.
-        std::vector<std::size_t> face_parent(face_count);
+        std::sort(vertex_ys.begin(), vertex_ys.end());
 
-        for (std::size_t f = 0; f < face_count; ++f) {
-            face_parent[f] = f;
+        const double ground_y = vertex_ys[
+            std::min(
+                vertex_ys.size() - 1,
+                vertex_ys.size() / 20
+            )
+        ];
+
+        if (ground_y == 0.0) {
+            return;
         }
 
-        std::unordered_map<std::size_t, std::size_t> vertex_face;
-
-        const auto find_root = [&](std::size_t f) {
-            while (face_parent[f] != f) {
-                face_parent[f] = face_parent[face_parent[f]];
-                f = face_parent[f];
-            }
-
-            return f;
-        };
-
-        for (std::size_t f = 0; f < face_count; ++f) {
-            for (const std::size_t vertex_index :
-                     parsed.faces[f]) {
-                const auto it = vertex_face.find(vertex_index);
-
-                if (it == vertex_face.end()) {
-                    vertex_face.emplace(vertex_index, f);
-                } else {
-                    const std::size_t root_a = find_root(it->second);
-                    const std::size_t root_b = find_root(f);
-
-                    if (root_a != root_b) {
-                        face_parent[root_b] = root_a;
-                    }
-                }
-            }
-        }
-
-        // Per-component minimum y (and the global minimum).
-        std::unordered_map<std::size_t, double> component_min;
-
-        double global_min = std::numeric_limits<double>::infinity();
-
-        for (std::size_t f = 0; f < face_count; ++f) {
-            const std::size_t root = find_root(f);
-
-            for (const std::size_t vertex_index :
-                     parsed.faces[f]) {
-                const double y =
-                    parsed.vertices[vertex_index].y;
-
-                const auto it = component_min.find(root);
-
-                if (it == component_min.end()) {
-                    component_min.emplace(root, y);
-                } else if (y < it->second) {
-                    it->second = y;
-                }
-
-                if (y < global_min) {
-                    global_min = y;
-                }
-            }
-        }
-
-        // Shift each vertex down onto its component's shared base
-        // level. Iterating vertex_face (one entry per vertex) keeps
-        // shared vertices from shifting once per face.
-        for (const auto& entry : vertex_face) {
-            const std::size_t root = find_root(entry.second);
-
-            const auto it = component_min.find(root);
-
-            if (it == component_min.end() || it->second <= global_min) {
-                continue;
-            }
-
-            const double shift = it->second - global_min;
-
-            parsed.vertices[entry.first].y -= shift;
+        for (Vec3& vertex : parsed.vertices) {
+            vertex.y -= ground_y;
         }
     }
 
@@ -1588,9 +1541,9 @@ public:
             parsed = parse(file, filename);
             filter_objects(parsed, object_names);
 
-        // Multi-plant clumps: ground every connected component at the
-        // shared base level before placement (see the helper above).
-        align_component_bases(parsed);
+        // Ground the selected object set on its shared low-quantile
+        // base level before placement (see the helper above).
+        ground_selection(parsed);
 
             parse_cache.emplace(
                 cache_signature,
@@ -1662,8 +1615,6 @@ public:
             Vec3 minimum = parsed.vertices[first_face[0]];
             Vec3 maximum = parsed.vertices[first_face[0]];
 
-            std::vector<double> vertex_ys;
-
             for (const TriangleMesh::Face& face : parsed.faces) {
                 for (const std::size_t vertex_index : face) {
                     const Vec3& vertex =
@@ -1675,34 +1626,17 @@ public:
 
                     maximum.x = std::max(maximum.x, vertex.x);
                     maximum.y = std::max(maximum.y, vertex.y);
-                    maximum.z = std::max(maximum.z, vertex.z);
-
-                    vertex_ys.push_back(vertex.y);
-                }
+                maximum.z = std::max(maximum.z, vertex.z);
             }
+        }
 
-            // Robust grounding reference: a low quantile of the
-            // vertex y distribution instead of the absolute minimum.
-            // A single drooping frond tip below the trunk would
-            // otherwise ground the model there and leave the visible
-            // trunk floating above the soil.
-            std::sort(vertex_ys.begin(), vertex_ys.end());
-
-            // The 5% quantile instead of the 1% quantile or the raw
-            // minimum: palms and tree ferns carry sparse drooping
-            // frond tips below the crown, and any grounding reference
-            // inside those tips leaves the visible trunk hovering.
-            // Five percent of the vertices sit below the true crown
-            // base, so this quantile tracks it for both sparse-tip
-            // and dense-base models.
-            const double ground_y = vertex_ys.empty()
-                ? 0.0
-                : vertex_ys[
-                    std::min(
-                        vertex_ys.size() - 1,
-                        vertex_ys.size() / 20
-                    )
-                ];
+            // Grounding reference: y = 0, the per-component low
+            // quantile level that alignment planted every connected
+            // component on. The raw minimum is only sparse frond tips
+            // poking below that base; anchoring the raw minimum here
+            // would re-float the visible mass above the ground by
+            // exactly the tip depth.
+            const double ground_y = 0.0;
 
             const double source_height =
                 maximum.y - minimum.y;
@@ -1855,8 +1789,17 @@ public:
                 const Vec3& bounds_max =
                     allowed_bounds->maximum;
 
+                // Sparse tips below the grounded base may legitimately
+                // dip under the lower bound; allow exactly that much
+                // tip burial.
+                const double tip_burial = std::max(
+                    0.0,
+                    -minimum.y * scale
+                );
+
                 if (fitted_minimum.x < bounds_min.x - BOUNDS_EPSILON ||
-                    fitted_minimum.y < bounds_min.y - BOUNDS_EPSILON ||
+                    fitted_minimum.y <
+                        bounds_min.y - tip_burial - BOUNDS_EPSILON ||
                     fitted_minimum.z < bounds_min.z - BOUNDS_EPSILON ||
                     fitted_maximum.x > bounds_max.x + BOUNDS_EPSILON ||
                     fitted_maximum.y > bounds_max.y + BOUNDS_EPSILON ||

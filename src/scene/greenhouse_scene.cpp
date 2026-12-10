@@ -187,10 +187,17 @@ static std::shared_ptr<Hittable> greenhouse_load_plant_obj(
         allowed.maximum.z - half_depth
     );
 
+    // Alignment has grounded every connected component on its own
+    // per-component low quantile at y = 0, so that quantile level is
+    // the plant's visible base. Anchor it at the requested base.
+    // natural.minimum.y is only sparse frond tips poking below the
+    // base; sinking those into the soil is what "planted" means, and
+    // anchoring the raw minimum instead would re-float the visible
+    // mass above the ground by exactly the tip depth.
     const Vec3 translation(
         fitted_center_x
             - 0.5 * (natural.minimum.x + natural.maximum.x) * scale,
-        base_position.y - natural.minimum.y * scale,
+        base_position.y,
         fitted_center_z
             - 0.5 * (natural.minimum.z + natural.maximum.z) * scale
     );
@@ -202,8 +209,15 @@ static std::shared_ptr<Hittable> greenhouse_load_plant_obj(
 
     constexpr double BOUNDS_EPSILON = 1e-8;
 
+    // The frond tips below the base may legitimately dip under the
+    // floor plane; allow exactly that much tip burial.
+    const double tip_burial = std::max(
+        0.0,
+        -natural.minimum.y * scale
+    );
+
     if (placed.minimum.x < allowed.minimum.x - BOUNDS_EPSILON ||
-        placed.minimum.y < allowed.minimum.y - BOUNDS_EPSILON ||
+        placed.minimum.y < allowed.minimum.y - tip_burial - BOUNDS_EPSILON ||
         placed.minimum.z < allowed.minimum.z - BOUNDS_EPSILON ||
         placed.maximum.x > allowed.maximum.x + BOUNDS_EPSILON ||
         placed.maximum.y > allowed.maximum.y + BOUNDS_EPSILON ||
@@ -250,7 +264,10 @@ static std::shared_ptr<Hittable> greenhouse_load_exterior_obj(
     const Vec3 translation(
         base_position.x
             - 0.5 * (natural.minimum.x + natural.maximum.x) * scale,
-        base_position.y - natural.minimum.y * scale,
+        // Per-component alignment grounds the visible base at y = 0;
+        // anchor that level (not the raw minimum, which is only
+        // buried root/tip vertices) at the requested base.
+        base_position.y,
         base_position.z
             - 0.5 * (natural.minimum.z + natural.maximum.z) * scale
     );
@@ -2807,52 +2824,47 @@ HittableList make_greenhouse_scene() {
         double x,
         double z,
         double height,
-        double width
+        double width,
+        const std::vector<std::string>& object_names = {}
     ) {
         world.add(greenhouse_load_exterior_obj(
             path,
             exterior_foliage,
             height,
             Vec3(x, 0.0, z),
-            {},
+            object_names,
             width
         ));
     };
 
-    // Left of the conservatory.
+    // Left of the conservatory. Ferns used to fill these gaps, but
+    // the knee wall hides their base from inside, so only their
+    // upper fronds showed through the glass and read as floating
+    // leaves. Dense shrub masses cut by the wall read correctly.
     add_exterior_shrub01("b", -4.60, 0.50, 1.50);
     add_exterior_shrub01("d", -5.00, -2.20, 1.70);
-    add_exterior_model(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        -4.30, -1.20, 0.90, 0.0);
-    add_exterior_model(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        -4.50, -4.00, 1.00, 0.0);
+    add_exterior_shrub01("a", -4.30, -1.20, 1.30);
+    add_exterior_shrub01("a", -4.50, -4.00, 1.45);
     add_exterior_model(
         "assets/shrub_03_2k.blend/shrub_03_2k.obj",
-        -4.90, -5.20, 0.0, 1.60);
-    add_exterior_shrub01("f", -4.40, -6.20, 1.40);
+        -4.90, -5.20, 0.0, 0.60,
+        { "shrub_03_a_LOD0" });
+    add_exterior_shrub01("h", -4.40, -6.20, 1.40);
 
     // Right of the conservatory.
     add_exterior_shrub01("c", 4.50, 0.20, 1.60);
-    add_exterior_model(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        4.40, -1.60, 0.90, 0.0);
+    add_exterior_shrub01("a", 4.40, -1.60, 1.30);
     add_exterior_shrub01("e", 5.00, -3.40, 1.70);
     add_exterior_model(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
-        4.60, -5.00, 0.0, 1.50);
-    add_exterior_model(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        4.30, -6.40, 0.85, 0.0);
+        4.60, -5.00, 0.0, 0.60,
+        { "shrub_04_d_LOD0" });
+    add_exterior_shrub01("a", 4.30, -6.40, 1.25);
 
     // Behind the rear wall.
     add_exterior_shrub01("g", -1.60, -8.90, 1.50);
     add_exterior_shrub01("i", 0.80, -9.20, 1.60);
     add_exterior_shrub01("h", 2.20, -8.80, 1.30);
-    add_exterior_model(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        -0.20, -9.00, 1.00, 0.0);
 
     greenhouse_box(world, Vec3(-4.6, 0, -11.5), Vec3(-4.278, .62, 4), stone);
     greenhouse_box(world, Vec3(4.278, 0, -11.5), Vec3(4.6, .62, 4), stone);
@@ -3152,48 +3164,23 @@ HittableList make_greenhouse_scene() {
             0.48
         );
 
-    auto fern_fallback =
-        std::make_shared<PrincipledBSDF>(
-            Vec3(0.075, 0.24, 0.055),
-            0.0,
-            0.52
-        );
-
-    // Anthurium: the main botanical subject on the exhibition plinth.
+    // Anthurium: the main botanical subject on the exhibition
+    // plinth. The asset packs six plant variants side by side, so
+    // the placement selects one -- loading the whole row scaled it
+    // ~5x to reach the target height and spread giant fronds clear
+    // across the greenhouse.
     world.add(greenhouse_load_plant_obj(
         "assets/anthurium_botany_01_2k.blend/"
         "anthurium_botany_01_2k.obj",
         anthurium_fallback,
         2.35,
-        Vec3(2.185, 0.82, -2.70)
+        Vec3(2.185, 0.82, -2.70),
+        { "anthurium_botany_01_b" }
     ));
 
-    auto fern_soil = std::make_shared<Lambertian>(
+    auto dark_planting_soil = std::make_shared<Lambertian>(
         Vec3(0.075, 0.052, 0.028)
     );
-
-    // Ferns planted directly in the ground read as jungle undergrowth
-    // rather than a nursery; the side beds below place them densely.
-    const auto add_ground_fern = [&](
-        double x,
-        double z,
-        double height,
-        double base_y
-    ) {
-        world.add(greenhouse_load_plant_obj(
-            "assets/fern_02_2k.blend/fern_02_2k.obj",
-            fern_fallback,
-            height,
-            Vec3(x, base_y, z),
-            {},
-            0.0,
-            greenhouse_plant_tint(x, z, height)
-        ));
-    };
-
-    // A few taller ferns anchor the bed openings.
-    add_ground_fern(-2.20, -5.30, 1.55, 0.02);
-    add_ground_fern(2.45, -0.55, 1.35, 0.02);
 
     // Foreground Monstera: the source model includes its own planter.
     auto monstera_fallback =
@@ -3241,7 +3228,7 @@ HittableList make_greenhouse_scene() {
         Vec3(-0.36, pachira_pot_height - 0.025, -6.51),
         Vec3(0.72, 0.0, 0.0),
         Vec3(0.0, 0.0, 0.72),
-        fern_soil
+        dark_planting_soil
     ));
 
     world.add(greenhouse_load_plant_obj(
@@ -3264,19 +3251,23 @@ HittableList make_greenhouse_scene() {
             0.72
         );
 
+    // Single-variant shrub placement: the shrub assets pack several
+    // plant variants per file, so each placement names its object
+    // and sizes by height. Loading a whole variant row used to
+    // spread a row of shrubs through the bed.
     auto add_shrub = [&](
         const std::string& path,
+        const std::string& object_name,
         double x,
         double z,
-        double width
+        double height
     ) {
         world.add(greenhouse_load_plant_obj(
             path,
             shrub_fallback,
-            0.0,
+            height,
             Vec3(x, 0.0, z),
-            {},
-            width
+            { object_name }
         ));
     };
 
@@ -3285,30 +3276,34 @@ HittableList make_greenhouse_scene() {
     // transition toward the central Pachira without blocking its trunk.
     add_shrub(
         "assets/shrub_03_2k.blend/shrub_03_2k.obj",
+        "shrub_03_d_LOD0",
         -2.25,
         -6.95,
-        1.75
+        1.00
     );
 
     add_shrub(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+        "shrub_04_a_LOD0",
         -1.05,
         -7.18,
-        1.18
+        0.75
     );
 
     add_shrub(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+        "shrub_04_c_LOD0",
         1.05,
         -7.05,
-        1.28
+        0.85
     );
 
     add_shrub(
         "assets/shrub_03_2k.blend/shrub_03_2k.obj",
+        "shrub_03_c_LOD0",
         2.30,
         -6.90,
-        1.60
+        1.10
     );
 
     // Calathea: broad, low foliage on both sides of the walkway.
@@ -3473,7 +3468,7 @@ HittableList make_greenhouse_scene() {
             ),
             Vec3(-top_hw * 1.84, 0.0, 0.0),
             Vec3(0.0, 0.0, -top_hw * 1.84),
-            fern_soil
+            dark_planting_soil
         ));
 
         const double post_x = x + top_hw + 0.10;
@@ -3507,17 +3502,7 @@ HittableList make_greenhouse_scene() {
         ));
     };
 
-    // Specimen 1: young tree fern in a deep pot.
-    add_bench_specimen_pot(-3.02, 1.85, 0.13, 0.175, 0.25);
-
-    world.add(greenhouse_load_plant_obj(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        fern_fallback,
-        0.52,
-        Vec3(-3.02, BENCH_TOP_Y + 0.24, 1.85)
-    ));
-
-    // Specimen 2: calathea with broad ornamental leaves.
+    // Specimen: calathea with broad ornamental leaves.
     add_bench_specimen_pot(-2.50, 2.35, 0.155, 0.20, 0.27);
 
     world.add(greenhouse_load_plant_obj(
@@ -3534,16 +3519,6 @@ HittableList make_greenhouse_scene() {
             "calathea_orbifolia_01_e"
         },
         0.55
-    ));
-
-    // Specimen 3: compact fern.
-    add_bench_specimen_pot(-2.90, 2.90, 0.125, 0.165, 0.23);
-
-    world.add(greenhouse_load_plant_obj(
-        "assets/fern_02_2k.blend/fern_02_2k.obj",
-        fern_fallback,
-        0.44,
-        Vec3(-2.90, BENCH_TOP_Y + 0.22, 2.90)
     ));
 
     // Naturalistic rear planting bed.
@@ -3623,32 +3598,19 @@ HittableList make_greenhouse_scene() {
     // Corner shrubs close the understory mass against the walls.
     add_shrub(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+        "shrub_04_b_LOD0",
         -3.10,
         -6.70,
-        0.65
+        0.60
     );
 
     add_shrub(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+        "shrub_04_a_LOD0",
         3.05,
         -6.75,
-        0.70
+        0.62
     );
-
-    // Low ferns knit the shrubs together at ground level.
-    const auto add_bed_fern = [&](double x, double z, double height) {
-        world.add(greenhouse_load_plant_obj(
-            "assets/fern_02_2k.blend/fern_02_2k.obj",
-            fern_fallback,
-            height,
-            Vec3(x, 0.02, z)
-        ));
-    };
-
-    add_bed_fern(-3.15, -6.90, 0.55);
-    add_bed_fern(-1.55, -6.65, 0.50);
-    add_bed_fern(0.42, -6.95, 0.52);
-    add_bed_fern(3.02, -6.55, 0.48);
 
     // A second pair of calatheas softens the bed front.
     add_calathea(-2.85, -5.55, 0.02);
@@ -3852,8 +3814,8 @@ HittableList make_greenhouse_scene() {
     // Beside the trough.
 
     // Layered planting pass: the imported shrub 01 variants knit
-    // the bed into a deep understory, ferns climb the wall bases,
-    // and periwinkle accents edge the walkway.
+    // the bed into a deep understory, and periwinkle accents
+    // edge the walkway.
     auto periwinkle_fallback = std::make_shared<PrincipledBSDF>(
         Vec3(0.30, 0.20, 0.30),
         0.0,
@@ -3914,24 +3876,6 @@ HittableList make_greenhouse_scene() {
         ));
     };
 
-    const auto add_weed = [&](
-        const std::string& variant,
-        double x,
-        double z,
-        double height,
-        double base_y
-    ) {
-        world.add(greenhouse_load_plant_obj(
-            "assets/weed_plant_02_2k.blend/weed_plant_02_2k.obj",
-            shrub_fallback,
-            height,
-            Vec3(x, base_y, z),
-            { "weed_plant_02_" + variant + "_LOD0" },
-            0.0,
-            greenhouse_plant_tint(x, z, 29.0)
-        ));
-    };
-
     const auto add_periwinkle = [&](
         const std::string& variant,
         double x,
@@ -3958,11 +3902,7 @@ HittableList make_greenhouse_scene() {
     add_shrub01("a", 2.85, -7.05, 0.72, 0.02);
     add_shrub01("i", 1.78, -7.22, 0.50, 0.02);
 
-    // Side wall bases: ferns rise over the moss layer.
-    add_bed_fern(-3.55, -0.30, 0.72);
-    add_bed_fern(-3.25, -5.70, 0.66);
-    add_bed_fern(3.25, -0.15, 0.72);
-    add_bed_fern(3.30, -4.60, 0.68);
+    // Side wall bases: low shrubs rise over the moss layer.
     add_shrub01("f", -3.12, -3.80, 0.62, 0.005);
     add_shrub01("g", 3.15, 1.10, 0.70, 0.005);
 
@@ -4007,14 +3947,14 @@ HittableList make_greenhouse_scene() {
         Vec3(-3.14, 0.333, 2.10),
         Vec3(-0.20, 0.0, 0.0),
         Vec3(0.0, 0.0, -0.20),
-        fern_soil
+        dark_planting_soil
     ));
 
     world.add(std::make_shared<Quad>(
         Vec3(-2.69, 0.333, 2.72),
         Vec3(-0.20, 0.0, 0.0),
         Vec3(0.0, 0.0, -0.20),
-        fern_soil
+        dark_planting_soil
     ));
 
     add_periwinkle("05", -3.24, 2.00, 0.20, 0.333);
@@ -4416,9 +4356,9 @@ HittableList make_greenhouse_scene() {
     add_lily_pad(-2.85, -0.30, 0.11);
     add_lily_pad(-1.62, -0.05, 0.10);
 
-    // Pond-side emergent vegetation: imported nettles and
-    // ferns from the recorded asset set stand in for the reeds
-    // -- real textured models beat the procedural blades.
+    // Pond-side emergent vegetation: imported nettles from the
+    // recorded asset set stand in for the reeds -- real textured
+    // models beat the procedural blades.
 
     // Three lotus flowers and two buds: rosettes of mottled pale
     // petals with a warm centre, standing on the largest pads. The
@@ -4633,18 +4573,13 @@ HittableList make_greenhouse_scene() {
     add_lily_bud(-2.72, 0.30, 113);
     add_lily_bud(-1.85, -0.48, 127);
 
-    // Pond-side emergent vegetation: tall nettles ring the margins
-    // and low ferns knit the kerb stones together, moisture-loving
-    // plants gathered at the water the way a real planted pond
-    // grows in.
+    // Pond-side emergent vegetation: tall nettles ring the
+    // margins, moisture-loving plants gathered at the water the
+    // way a real planted pond grows in.
     add_nettle("tall_a", -3.32, -1.30, 0.95, 0.02);
     add_nettle("tall_b", -0.85, -1.12, 1.05, 0.02);
     add_nettle("tall_a", -1.02, 1.22, 0.90, 0.02);
 
-    add_bed_fern(-2.50, -1.52, 0.42);
-    add_bed_fern(-1.02, 1.32, 0.38);
-    add_bed_fern(-3.50, 0.62, 0.45);
-    add_bed_fern(-2.68, -1.14, 0.36);
 
     // Bed-edge transition: moss ribbons and small stone clusters
     // mark where dense planting relaxes into open soil, so the
@@ -4669,21 +4604,19 @@ HittableList make_greenhouse_scene() {
     add_bed_stone(-1.10, -5.50, 0.05);
 
     // Front-right bed: the strip nearest the camera reads sparse
-    // against the walkway, so it keeps a light planting of its own.
+    // against the walkway, so it carries its own light planting
+    // in the open stretch between the monstera planter and the
+    // trough.
     add_shrub02("c", 1.55, 2.75, 0.70, 0.02);
-    add_ground_fern(2.30, 2.75, 0.70, 0.02);
-    add_nettle("small_b", 1.45, 1.10, 0.50, 0.02);
-    add_nettle("small_a", 1.60, 1.00, 0.50, 0.02);
+    add_nettle("medium_b", 1.75, 1.05, 0.50, 0.02);
 
     // Right bed infill: the open stretches between the statue and
-    // the rear border carry a mid layer of shrubs and ferns so the
-    // soil reads as planted, with the tall accents kept sparse.
+    // the rear border carry a mid layer of shrubs so the soil
+    // reads as planted, with the tall accents kept sparse.
     add_shrub02("b", 1.80, -0.90, 0.85, 0.02);
     add_shrub02("d", 2.55, -1.40, 0.90, 0.02);
-    add_ground_fern(2.25, -0.20, 0.75, 0.02);
-    add_ground_fern(1.90, -2.60, 0.80, 0.02);
     add_nettle("medium_b", 2.60, 0.60, 0.60, 0.02);
-    add_nettle("small_a", 1.65, 0.25, 0.55, 0.02);
+    add_nettle("medium_a", 1.65, 0.25, 0.55, 0.02);
 
     // Specular sun: a small emissive disc far along the key light's
     // direction, outside the glazing. The point light carries the
@@ -4734,61 +4667,80 @@ HittableList make_greenhouse_scene() {
     add_moss("moss_01_c_LOD0", -2.80, 0.42, -2.10, 0.09);
     add_moss("moss_01_f_LOD0", -2.25, 0.30, -2.42, 0.08);
 
-    // Left bed planting: ferns rising out of the ground layer.
-    add_ground_fern(-3.15, 0.55, 0.75, 0.02);
-    add_ground_fern(-2.85, -3.55, 0.80, 0.02);
-    add_ground_fern(-3.15, 2.60, 0.85, 0.02);
+    // Left bed planting: moss rising out of the ground layer, with
+    // an upright mid-story where the ferns used to stand.
     add_moss("moss_01_f_LOD0", -3.50, 0.02, 0.28, 0.08);
     add_moss("moss_01_d_LOD0", -1.35, 0.02, -1.90, 0.08);
     add_moss("moss_01_j_LOD0", -2.45, 0.02, -3.15, 0.075);
     add_moss("moss_01_g_LOD0", -1.55, 0.02, -4.40, 0.085);
     add_moss("moss_01_a_LOD0", -3.25, 0.02, -5.60, 0.075);
+    add_shrub02("a", -3.15, 0.55, 0.70, 0.02);
+    add_nettle("medium_b", -3.30, 0.30, 0.55, 0.02);
+    add_nettle("medium_a", -3.05, 0.90, 0.55, 0.02);
+    add_shrub02("b", -3.25, -2.80, 0.75, 0.02);
+    add_nettle("tall_a", -2.85, -3.55, 0.90, 0.02);
+    add_shrub02("c", -2.60, -4.85, 0.80, 0.02);
+    add_shrub02("d", -2.55, -5.85, 0.85, 0.02);
     add_periwinkle("05", -1.15, -2.60, 0.36, 0.02);
     add_periwinkle("02", -1.30, 0.60, 0.34, 0.02);
     add_periwinkle("04", -3.45, -0.75, 0.38, 0.02);
 
-    // Right bed planting.
-    add_ground_fern(3.10, -1.95, 0.85, 0.02);
-    add_ground_fern(3.20, 2.00, 0.75, 0.02);
-    add_ground_fern(3.15, -4.90, 0.90, 0.02);
+    // Right bed planting: upright mid-story in the old fern spots.
     add_calathea(1.60, -1.20, 0.02);
     add_calathea(1.45, -4.90, 0.02);
     add_shrub01("b", 1.30, 2.10, 0.60, 0.02);
     add_shrub01("h", 2.60, -4.30, 0.70, 0.02);
+    add_shrub02("a", 3.10, -1.95, 0.70, 0.02);
+    add_nettle("tall_a", 3.20, 2.00, 0.90, 0.02);
+    add_nettle("medium_b", 3.15, 3.30, 0.55, 0.02);
+    add_shrub02("d", 3.15, -4.90, 0.80, 0.02);
+    add_nettle("tall_b", 2.95, -4.10, 0.90, 0.02);
+    add_shrub02("b", 3.20, -5.75, 0.75, 0.02);
+
+    // Bed-opening accents: tall uprights where the anchor ferns
+    // used to stand.
+    add_nettle("tall_a", -2.20, -5.30, 1.05, 0.02);
+    add_shrub02("a", -2.62, -5.02, 0.70, 0.02);
+    add_nettle("tall_b", 2.45, -0.55, 0.95, 0.02);
+    add_shrub02("d", 2.88, -0.88, 0.65, 0.02);
+
+    // Front-right bed: light planting in the open stretch.
+    add_shrub02("c", 2.30, 2.75, 0.70, 0.02);
+    add_nettle("medium_b", 1.45, 1.10, 0.50, 0.02);
+    add_nettle("tall_a", 2.25, -0.20, 0.85, 0.02);
+    add_shrub02("a", 1.90, -2.60, 0.65, 0.02);
+    add_nettle("medium_a", -2.75, -3.35, 0.60, 0.02);
+    add_nettle("medium_a", 1.25, -0.20, 0.50, 0.02);
 
     // Entrance corners framed with planted foliage.
-    add_shrub01("d", 1.90, 3.40, 0.55, 0.02);
-    add_ground_fern(3.15, 3.30, 0.80, 0.02);
+    add_shrub01("i", 1.90, 3.40, 0.55, 0.02);
     add_moss("moss_01_tall_b_LOD0", -2.60, 0.02, 3.00, 0.075);
     add_moss("moss_01_i_LOD0", -3.30, 0.02, 1.60, 0.08);
 
     // Jungle packing pass: clumps overlap their neighbours so the
     // beds read as one continuous canopy instead of single plants.
-    add_ground_fern(-3.25, -2.80, 1.15, 0.02);
-    add_ground_fern(-3.30, 0.30, 0.95, 0.02);
-    add_ground_fern(-3.05, 0.90, 1.05, 0.02);
-    add_ground_fern(-2.60, -4.85, 1.30, 0.02);
-    add_ground_fern(-2.55, -5.85, 1.35, 0.02);
-    add_ground_fern(2.95, -4.10, 1.20, 0.02);
-    add_ground_fern(3.20, -5.75, 1.25, 0.02);
-    add_shrub01("e", -2.90, -2.20, 0.75, 0.02);
-    add_shrub01("f", -1.40, -1.60, 0.70, 0.005);
+    // Upright shrub 01 variants only -- the b/c/d/e/f variants of
+    // this asset are fern-morphology and read as floating rosettes.
+    add_shrub01("a", -2.90, -2.20, 0.75, 0.02);
+    add_shrub01("h", -1.40, -1.60, 0.70, 0.005);
     add_shrub01("i", -1.35, -3.30, 0.72, 0.02);
     add_shrub01("h", 3.15, -3.30, 0.75, 0.02);
     add_calathea(-2.20, -4.40, 0.02);
     add_calathea(2.30, -5.60, 0.02);
     add_shrub(
         "assets/shrub_03_2k.blend/shrub_03_2k.obj",
+        "shrub_03_a_LOD0",
         -2.70,
         -5.60,
-        1.50
+        1.20
     );
 
     add_shrub(
         "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+        "shrub_04_d_LOD0",
         2.70,
         -5.60,
-        1.30
+        1.05
     );
     add_moss("moss_01_a_LOD0", -3.60, 0.02, -0.60, 0.085);
     add_moss("moss_01_c_LOD0", -1.55, 0.02, -2.35, 0.09);
@@ -4952,44 +4904,27 @@ HittableList make_greenhouse_scene() {
                     std::abs(px) > 3.10;
 
                 if (zone == 0) {
-                    // Fern bed: ferns dominate, nettle knits the
-                    // ground between them, and weeds stay rare --
-                    // their spiky silhouettes pile up fast near the
-                    // boulder group.
-                    if (pick_c < 0.55) {
-                        const double height =
-                            near_wall
-                                ? 0.75 + 0.20 * pick_b
-                                : 0.80 + 0.45 * pick_b;
-
-                        add_ground_fern(
-                            px,
-                            pz,
-                            height,
-                            0.02
-                        );
-                    } else if (pick_c < 0.87) {
+                    // Nettle bed: upright nettles knit the ground
+                    // into a continuous understory, with taller
+                    // accents through the middle.
+                    if (pick_c < 0.87) {
                         add_nettle(
                             (pick_a < 0.5)
-                                ? "small_a"
-                                : "small_b",
+                                ? "medium_a"
+                                : "medium_b",
                             px,
                             pz,
                             0.50 + 0.30 * pick_b,
                             0.02
                         );
                     } else {
-                        add_weed(
-                            (pick_a < 0.25)
-                                ? "a"
-                                : (pick_a < 0.5)
-                                    ? "b"
-                                    : (pick_a < 0.75)
-                                        ? "c"
-                                        : "e",
+                        add_nettle(
+                            (pick_a < 0.5)
+                                ? "tall_a"
+                                : "tall_b",
                             px,
                             pz,
-                            0.30 + 0.12 * pick_b,
+                            0.60 + 0.30 * pick_b,
                             0.02
                         );
                     }
@@ -5020,24 +4955,20 @@ HittableList make_greenhouse_scene() {
                                 ? "medium_a"
                                 : (pick_a < 0.66)
                                     ? "medium_b"
-                                    : "small_a",
+                                    : "medium_a",
                             px,
                             pz,
                             0.55 + 0.30 * pick_b,
                             0.02
                         );
                     } else {
-                        add_weed(
-                            (pick_a < 0.25)
-                                ? "a"
-                                : (pick_a < 0.5)
-                                    ? "c"
-                                    : (pick_a < 0.75)
-                                        ? "d"
-                                        : "e",
+                        add_nettle(
+                            (pick_a < 0.5)
+                                ? "medium_b"
+                                : "tall_a",
                             px,
                             pz,
-                            0.30 + 0.12 * pick_b,
+                            0.60 + 0.30 * pick_b,
                             0.02
                         );
                     }
@@ -5055,13 +4986,6 @@ HittableList make_greenhouse_scene() {
                             px,
                             pz,
                             0.90 + 0.35 * pick_b,
-                            0.02
-                        );
-                    } else if (pick_c < 0.70) {
-                        add_ground_fern(
-                            px,
-                            pz,
-                            0.85 + 0.35 * pick_b,
                             0.02
                         );
                     } else {
@@ -5093,43 +5017,41 @@ HittableList make_greenhouse_scene() {
     add_shrub02("a", -3.25, -3.90, 0.95, 0.02);
     add_shrub02("b", -1.75, -3.85, 0.85, 0.02);
     add_shrub02("d", -1.30, -6.30, 0.90, 0.02);
-    add_weed("a", -1.45, -4.35, 0.35, 0.02);
-    add_weed("c", -1.55, -5.55, 0.32, 0.02);
-    add_weed("d", -3.25, -4.60, 0.30, 0.02);
+    add_nettle("medium_a", -1.45, -4.35, 0.47, 0.02);
+    add_nettle("medium_b", -1.55, -5.55, 0.44, 0.02);
+    add_nettle("medium_a", -3.25, -4.60, 0.42, 0.02);
     // Left bed, mid strip between pond and rear border.
     add_nettle("tall_a", -1.50, -1.90, 1.00, 0.02);
-    add_weed("e", -1.30, -2.90, 0.30, 0.02);
-    add_ground_fern(-2.75, -3.35, 1.15, 0.02);
+    add_nettle("medium_b", -1.30, -2.90, 0.42, 0.02);
     add_moss("moss_01_c_LOD0", -3.35, 0.02, 0.35, 0.08);
-    add_weed("b", -1.42, -0.95, 0.30, 0.02);
+    add_nettle("medium_a", -1.42, -0.95, 0.42, 0.02);
     // Right bed, rear and mid.
     add_nettle("tall_a", 1.50, -2.70, 1.05, 0.02);
     add_nettle("tall_b", 1.30, -4.10, 1.00, 0.02);
     add_nettle("medium_a", 3.30, -1.85, 0.75, 0.02);
-    add_nettle("small_a", 1.32, 0.40, 0.50, 0.02);
+    add_nettle("medium_a", 1.32, 0.40, 0.50, 0.02);
     add_shrub02("b", 3.20, 0.30, 0.90, 0.02);
     add_shrub02("c", 1.15, -5.85, 1.00, 0.02);
     add_shrub02("d", 2.95, -6.10, 0.95, 0.02);
-    add_weed("c", 1.30, -5.35, 0.30, 0.02);
-    add_weed("d", 3.30, -4.90, 0.30, 0.02);
-    add_weed("e", 1.20, -6.35, 0.30, 0.02);
-    add_weed("a", 1.10, -3.60, 0.30, 0.02);
+    add_nettle("medium_b", 1.30, -5.35, 0.42, 0.02);
+    add_nettle("medium_a", 3.30, -4.90, 0.42, 0.02);
+    add_nettle("medium_b", 1.20, -6.35, 0.42, 0.02);
+    add_nettle("medium_a", 1.10, -3.60, 0.42, 0.02);
     // Right bed, front and entrance.
     add_nettle("medium_b", 1.15, 2.60, 0.75, 0.02);
-    add_weed("b", 1.75, 3.20, 0.30, 0.02);
-    add_ground_fern(1.25, -0.20, 0.95, 0.02);
+    add_nettle("medium_b", 1.75, 3.20, 0.42, 0.02);
     // Rear bed fill between the pachira and the shrubs.
     add_nettle("medium_a", -0.55, -7.15, 0.75, 0.02);
-    add_nettle("small_a", 0.55, -7.30, 0.50, 0.02);
-    add_weed("a", -0.85, -6.60, 0.30, 0.02);
-    add_weed("e", -1.60, -6.50, 0.30, 0.02);
+    add_nettle("medium_a", 0.55, -7.30, 0.50, 0.02);
+    add_nettle("medium_a", -0.85, -6.60, 0.42, 0.02);
+    add_nettle("medium_b", -1.60, -6.50, 0.42, 0.02);
 
     // Final ground-cover fill over the remaining bare patches.
-    add_weed("b", 1.95, -2.55, 0.30, 0.02);
-    add_weed("c", 2.45, -1.60, 0.30, 0.02);
-    add_weed("d", 2.65, -0.35, 0.30, 0.02);
-    add_nettle("small_a", -1.30, -3.75, 0.50, 0.02);
-    add_nettle("small_b", 2.30, 2.85, 0.50, 0.02);
+    add_nettle("medium_a", 1.95, -2.55, 0.42, 0.02);
+    add_nettle("medium_b", 2.45, -1.60, 0.42, 0.02);
+    add_nettle("medium_a", 2.65, -0.35, 0.42, 0.02);
+    add_nettle("medium_a", -1.30, -3.75, 0.50, 0.02);
+    add_nettle("medium_b", 2.30, 2.85, 0.50, 0.02);
 
     // The round stone cistern with still water, set beside the
     // pachira at the rear display corner (the moss cluster around
@@ -5294,7 +5216,7 @@ HittableList make_greenhouse_scene() {
     add_column_vine(4.347, -6.00, -1.0, 83);
     add_column_vine(-4.347, -6.00, 1.0, 97);
 
-    // Zone fills: left bed fern zone, right bed broadleaf zone,
+    // Zone fills: left bed nettle zone, right bed broadleaf zone,
     // rear shrub border. Spacing keeps loose clusters with open
     // floor between them -- continuous canopy walls read as noise.
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.75, 11, 0);
