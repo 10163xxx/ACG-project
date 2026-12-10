@@ -32,6 +32,23 @@ inline const AABB& greenhouse_plant_bounds() {
     return bounds;
 }
 
+// fern_02_2k packs four whole-plant variants as separate objects
+// (fern_02_a/b/c/d, laid out side by side at different heights in
+// the file). Each placement selects one variant -- loading the whole
+// pack collapses it into a flat mat -- and the choice rotates by
+// position so dense plantings do not read as clones. b/c are the
+// large plants, a/d the small ones.
+static const char* greenhouse_fern_variant(double x, double z) {
+    static const char* const variants[] = {
+        "fern_02_b", "fern_02_c", "fern_02_a", "fern_02_d"
+    };
+
+    const double spin =
+        std::fmod(std::abs(x * 7.31 + z * 3.97), 4.0);
+
+    return variants[static_cast<int>(spin) & 3];
+}
+
 static void greenhouse_validate_plant_bounds(
     const AABB& bounds,
     const std::string& plant_name
@@ -3182,6 +3199,33 @@ HittableList make_greenhouse_scene() {
         Vec3(0.075, 0.052, 0.028)
     );
 
+    auto fern_fallback =
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.075, 0.24, 0.055),
+            0.0,
+            0.52
+        );
+
+    // Ground ferns: one plant per placement (single variant from the
+    // packed file), so each keeps its natural silhouette and the
+    // loader grounds it on its own base level -- no floating mats.
+    const auto add_ground_fern = [&](
+        double x,
+        double z,
+        double height,
+        double base_y
+    ) {
+        world.add(greenhouse_load_plant_obj(
+            "assets/fern_02_2k.blend/fern_02_2k.obj",
+            fern_fallback,
+            height,
+            Vec3(x, base_y, z),
+            { greenhouse_fern_variant(x, z) },
+            0.0,
+            greenhouse_plant_tint(x, z, height)
+        ));
+    };
+
     // Foreground Monstera: the source model includes its own planter.
     auto monstera_fallback =
         std::make_shared<PrincipledBSDF>(
@@ -3502,7 +3546,18 @@ HittableList make_greenhouse_scene() {
         ));
     };
 
-    // Specimen: calathea with broad ornamental leaves.
+    // Specimen 1: young tree fern in a deep pot.
+    add_bench_specimen_pot(-3.02, 1.85, 0.13, 0.175, 0.25);
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/fern_02_2k.blend/fern_02_2k.obj",
+        fern_fallback,
+        0.52,
+        Vec3(-3.02, BENCH_TOP_Y + 0.24, 1.85),
+        { "fern_02_b" }
+    ));
+
+    // Specimen 2: calathea with broad ornamental leaves.
     add_bench_specimen_pot(-2.50, 2.35, 0.155, 0.20, 0.27);
 
     world.add(greenhouse_load_plant_obj(
@@ -3519,6 +3574,17 @@ HittableList make_greenhouse_scene() {
             "calathea_orbifolia_01_e"
         },
         0.55
+    ));
+
+    // Specimen 3: compact fern.
+    add_bench_specimen_pot(-2.90, 2.90, 0.125, 0.165, 0.23);
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/fern_02_2k.blend/fern_02_2k.obj",
+        fern_fallback,
+        0.44,
+        Vec3(-2.90, BENCH_TOP_Y + 0.22, 2.90),
+        { "fern_02_d" }
     ));
 
     // Naturalistic rear planting bed.
@@ -3611,6 +3677,22 @@ HittableList make_greenhouse_scene() {
         -6.75,
         0.62
     );
+
+    // Low ferns knit the rear-bed shrubs together at ground level.
+    const auto add_bed_fern = [&](double x, double z, double height) {
+        world.add(greenhouse_load_plant_obj(
+            "assets/fern_02_2k.blend/fern_02_2k.obj",
+            fern_fallback,
+            height,
+            Vec3(x, 0.02, z),
+            { greenhouse_fern_variant(x, z) }
+        ));
+    };
+
+    add_bed_fern(-3.15, -6.90, 0.55);
+    add_bed_fern(-1.55, -6.65, 0.50);
+    add_bed_fern(0.42, -6.95, 0.52);
+    add_bed_fern(3.02, -6.55, 0.48);
 
     // A second pair of calatheas softens the bed front.
     add_calathea(-2.85, -5.55, 0.02);
@@ -3875,6 +3957,35 @@ HittableList make_greenhouse_scene() {
             greenhouse_plant_tint(x, z, 23.0)
         ));
     };
+
+    // Weeds stay rare and small: a few tufts gather at the boulder
+    // group and pond margin the way they would in a real potting
+    // yard -- scattered widely they read as unkempt.
+    const auto add_weed = [&](
+        const std::string& variant,
+        double x,
+        double z,
+        double height,
+        double base_y
+    ) {
+        world.add(greenhouse_load_plant_obj(
+            "assets/weed_plant_02_2k.blend/weed_plant_02_2k.obj",
+            shrub_fallback,
+            height,
+            Vec3(x, base_y, z),
+            { "weed_plant_02_" + variant + "_LOD0" },
+            0.0,
+            greenhouse_plant_tint(x, z, 29.0)
+        ));
+    };
+
+    add_weed("c", -1.75, -1.70, 0.24, 0.02);
+    add_weed("a", -2.10, -2.60, 0.22, 0.02);
+    add_weed("b", -1.30, -2.20, 0.20, 0.02);
+    add_weed("d", -3.05, -0.85, 0.22, 0.02);
+    add_weed("e", 1.70, -1.55, 0.22, 0.02);
+    add_weed("b", -0.60, -6.50, 0.20, 0.02);
+    add_weed("d", 2.00, -6.45, 0.22, 0.02);
 
     const auto add_periwinkle = [&](
         const std::string& variant,
@@ -4697,12 +4808,25 @@ HittableList make_greenhouse_scene() {
     add_nettle("tall_b", 2.95, -4.10, 0.90, 0.02);
     add_shrub02("b", 3.20, -5.75, 0.75, 0.02);
 
-    // Bed-opening accents: tall uprights where the anchor ferns
-    // used to stand.
-    add_nettle("tall_a", -2.20, -5.30, 1.05, 0.02);
-    add_shrub02("a", -2.62, -5.02, 0.70, 0.02);
-    add_nettle("tall_b", 2.45, -0.55, 0.95, 0.02);
-    add_shrub02("d", 2.88, -0.88, 0.65, 0.02);
+    // Bed-opening accents: an anchor fern where the old anchor fern
+    // stood, layered over the upright shrub beside it.
+    add_ground_fern(-2.20, -5.30, 1.30, 0.02);
+    add_ground_fern(2.45, -0.55, 1.20, 0.02);
+
+    // Ground ferns: tucked into the gaps between the upright
+    // accents, one layer below them.
+    add_ground_fern(-2.85, 0.75, 0.60, 0.02);
+    add_ground_fern(-3.42, 0.12, 0.55, 0.02);
+    add_ground_fern(-3.05, -0.95, 0.70, 0.02);
+    add_ground_fern(-2.62, -3.10, 0.70, 0.02);
+    add_ground_fern(-3.05, -4.50, 0.75, 0.02);
+    add_ground_fern(-2.30, -6.30, 0.60, 0.02);
+    add_ground_fern(2.60, -2.40, 0.65, 0.02);
+    add_ground_fern(3.30, -3.30, 0.70, 0.02);
+    add_ground_fern(2.70, -6.30, 0.65, 0.02);
+    add_ground_fern(3.30, 1.00, 0.60, 0.02);
+    add_ground_fern(2.60, 0.35, 0.55, 0.02);
+    add_ground_fern(2.30, 2.75, 0.70, 0.02);
 
     // Front-right bed: light planting in the open stretch.
     add_shrub02("c", 2.30, 2.75, 0.70, 0.02);
