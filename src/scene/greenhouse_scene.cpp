@@ -5396,7 +5396,7 @@ HittableList make_greenhouse_scene() {
                     "moss_01_d_LOD0", "moss_01_e_LOD0"
                 };
 
-                if (pick(2) < 0.66) {
+                if (pick(2) < 0.74) {
                     add_moss(
                         clumps[static_cast<int>(pick(3) * 5.99) % 6],
                         px,
@@ -5406,7 +5406,7 @@ HittableList make_greenhouse_scene() {
                     );
                 }
 
-                if (pick(5) < 0.58) {
+                if (pick(5) < 0.66) {
                     const char* grass = (pick(6) < 0.34)
                         ? "g"
                         : (pick(6) < 0.67)
@@ -5422,12 +5422,12 @@ HittableList make_greenhouse_scene() {
         }
     };
 
-    fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.45, 41);
-    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.45, 53);
-    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.45, 67);
-    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.75, 11, 0);
-    fill_bed(1.28, 3.98, -9.85, 3.30, 0.60, 23, 1);
-    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.58, 37, 2);
+    fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
+    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
+    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
+    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.62, 11, 0);
+    fill_bed(1.28, 3.98, -9.85, 3.30, 0.52, 23, 1);
+    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.50, 37, 2);
 
     // Side exhibition plinth.
     greenhouse_box(

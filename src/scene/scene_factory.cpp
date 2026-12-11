@@ -36,9 +36,9 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // Eye-level interior view from the entrance: pulled back and
         // widened so the left pond, both planted borders and the deep
         // hall vista share one frame.
-        from = Vec3(1.10, 1.80, 3.55);
+        from = Vec3(1.10, 1.88, 3.72);
         at = Vec3(-0.35, 1.22, -4.80);
-        fov = 48;
+        fov = 52;
         s.geometry = make_greenhouse_scene();
         s.output = OutputPaths::RenderDirectory + "greenhouse_scene.ppm";
         s.point_lights.clear();
