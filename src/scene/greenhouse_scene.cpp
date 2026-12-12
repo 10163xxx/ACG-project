@@ -395,7 +395,8 @@ static void greenhouse_add_stone_slab_path(
         return value - std::floor(value);
     };
 
-    // Dark substrate remains visible through the stone joints.
+    // Sandy joint substrate sits just below the slab rims: gaps
+    // between stones read as lit sand joints, not deep black pits.
     const double joint_first_z =
         first_row_z + half_length + 0.06;
 
@@ -411,7 +412,7 @@ static void greenhouse_add_stone_slab_path(
     world.add(std::make_shared<Quad>(
         Vec3(
             path_center_x - joint_half_width,
-            0.003,
+            top_y - 0.045,
             joint_first_z
         ),
         Vec3(2.0 * joint_half_width, 0.0, 0.0),
@@ -454,7 +455,7 @@ static void greenhouse_add_stone_slab_path(
             // every silhouette is an irregular quadrilateral while
             // the slabs still pack into believable courses.
             const double rotation =
-                (variation(row, column, 2) - 0.5) * 0.32;
+                (variation(row, column, 2) - 0.5) * 0.20;
 
             const double cos_rotation = std::cos(rotation);
             const double sin_rotation = std::sin(rotation);
@@ -486,7 +487,7 @@ static void greenhouse_add_stone_slab_path(
             // millimetres proud of the rim, so the geometry itself
             // shades unevenly like real dressed stone.
             const double slab_top =
-                top_y + 0.016 * (variation(row, column, 21) - 0.5);
+                top_y + 0.010 * (variation(row, column, 21) - 0.5);
 
             vertices.emplace_back(
                 center_x,
@@ -520,12 +521,12 @@ static void greenhouse_add_stone_slab_path(
                 const double corner_x =
                     x_sign
                     * half_width
-                    * (0.86 + 0.28 * variation(row, column, side + 24));
+                    * (0.92 + 0.10 * variation(row, column, side + 24));
 
                 const double corner_z =
                     z_sign
                     * half_length
-                    * (0.86 + 0.28 * variation(row, column, side + 28));
+                    * (0.92 + 0.10 * variation(row, column, side + 28));
 
                 const double edge_variation =
                     0.88 + 0.20 * variation(
@@ -551,7 +552,7 @@ static void greenhouse_add_stone_slab_path(
                     + local_z * cos_rotation;
 
                 const double top_offset =
-                    0.007 * (
+                    0.004 * (
                         variation(row, column, side + 12) - 0.5
                     );
 
@@ -2585,21 +2586,21 @@ HittableList make_greenhouse_scene() {
     // with a narrow range -- per-slab texture is a hint, not a
     // black-and-white speckle field.
     const std::array<Vec3, 4> granite_lo = {
-        Vec3(0.126, 0.115, 0.101),
-        Vec3(0.115, 0.107, 0.093),
-        Vec3(0.138, 0.126, 0.110),
-        Vec3(0.121, 0.112, 0.099)
+        Vec3(0.076, 0.070, 0.062),
+        Vec3(0.069, 0.064, 0.056),
+        Vec3(0.083, 0.076, 0.066),
+        Vec3(0.073, 0.068, 0.059)
     };
 
     const std::array<Vec3, 4> granite_hi = {
-        Vec3(0.186, 0.173, 0.151),
-        Vec3(0.172, 0.160, 0.142),
-        Vec3(0.198, 0.183, 0.159),
-        Vec3(0.178, 0.166, 0.147)
+        Vec3(0.123, 0.115, 0.100),
+        Vec3(0.114, 0.106, 0.094),
+        Vec3(0.131, 0.122, 0.105),
+        Vec3(0.118, 0.110, 0.098)
     };
 
     const std::array<double, 4> granite_scale = {
-        4.5, 4.0, 5.0, 4.2
+        2.4, 2.1, 2.6, 2.3
     };
 
     const std::array<Vec3, 3> granite_tints = {
@@ -2629,7 +2630,7 @@ HittableList make_greenhouse_scene() {
                         granite_tints[tint]
                     ),
                     slab_bump_texture,
-                    0.18
+                    0.06
                 )
             );
         }
@@ -2637,7 +2638,7 @@ HittableList make_greenhouse_scene() {
 
     auto stone_joint_material =
         std::make_shared<Lambertian>(
-            Vec3(0.105, 0.095, 0.082)
+            Vec3(0.112, 0.101, 0.086)
         );
 
     auto stone = std::make_shared<BumpMappedMaterial>(
@@ -2656,15 +2657,13 @@ HittableList make_greenhouse_scene() {
     // green tones plus a bump layer, so the sheets read as real
     // painted metal with wear instead of flat coloured paper.
     auto painted_steel = std::make_shared<BumpMappedMaterial>(
-        std::make_shared<PrincipledBSDF>(
+        std::make_shared<Lambertian>(
             std::make_shared<PerlinNoiseTexture>(
-                Vec3(0.042, 0.088, 0.056),
-                Vec3(0.105, 0.185, 0.120),
+                Vec3(0.060, 0.112, 0.076),
+                Vec3(0.118, 0.196, 0.130),
                 3.5,
                 4,
-                771),
-            0.0,
-            0.42),
+                771)),
         stone_bump_texture,
         0.26
     );
@@ -2673,14 +2672,14 @@ HittableList make_greenhouse_scene() {
     // sit one step lighter than the primary columns so the big
     // members recede and the glass reads larger.
     auto iron_light = std::make_shared<PrincipledBSDF>(
-        Vec3(0.16, 0.34, 0.24), 0.0, 0.55);
+        Vec3(0.12, 0.28, 0.20), 0.0, 0.55);
 
     // Pale stone accent for caps and sills: the cream lines against
     // the green frame give painted conservatories their crisp
     // horizontal rhythm. Bump-mapped so the caps catch light.
     auto cream_stone = std::make_shared<BumpMappedMaterial>(
         std::make_shared<PrincipledBSDF>(
-            Vec3(0.62, 0.58, 0.46), 0.0, 0.60),
+            Vec3(0.50, 0.47, 0.38), 0.0, 0.60),
         stone_bump_texture,
         0.15);
 
@@ -2696,8 +2695,8 @@ HittableList make_greenhouse_scene() {
     // read as water. 0.35 keeps a soft sky reflection.
     auto glass_pane = std::make_shared<ThinGlass>(
         1.58,
-        Vec3(0.88, 0.95, 0.92),
-        0.35
+        Vec3(0.74, 0.83, 0.81),
+        0.30
     );
 
     // Weathered panes alternate with clean ones so the glazing
@@ -2757,10 +2756,10 @@ HittableList make_greenhouse_scene() {
         3.40,
         8,
         2,
-        0.42,
-        0.88,
-        0.34,
-        0.42,
+        0.40,
+        0.90,
+        0.38,
+        0.44,
         0.105,
         3
     );
@@ -2775,8 +2774,8 @@ HittableList make_greenhouse_scene() {
         1,
         0.0,
         0.88,
-        0.34,
-        0.34,
+        0.40,
+        0.38,
         0.090,
         29
     );
@@ -2789,10 +2788,10 @@ HittableList make_greenhouse_scene() {
         12.60,
         9,
         3,
-        0.56,
-        1.02,
-        0.40,
+        0.54,
+        1.04,
         0.46,
+        0.48,
         0.075,
         17
     );
@@ -3149,8 +3148,10 @@ HittableList make_greenhouse_scene() {
              std::make_pair(1.675, 0),
              std::make_pair(2.5775, 0),
              std::make_pair(3.2775, 0)}) {
-        const auto& rail_material =
-            (rail.second == 0) ? cream_stone : iron_light;
+        const std::shared_ptr<const Material> rail_material =
+            (rail.second == 0)
+                ? std::shared_ptr<const Material>(cream_stone)
+                : std::shared_ptr<const Material>(iron_light);
 
         greenhouse_box(
             world,
@@ -5273,101 +5274,124 @@ HittableList make_greenhouse_scene() {
                 const bool near_wall =
                     std::abs(px) > 3.10;
 
-                if (zone == 0) {
-                    // Nettle bed: upright nettles knit the ground
-                    // into a continuous understory, with taller
-                    // accents through the middle.
-                    if (pick_c < 0.87) {
+                // Foreground strip: the band along the walkway edge
+                // reads closest to the camera, so it carries broad
+                // leaves and large ferns as the front layer.
+                const bool front_strip =
+                    std::abs(px) < 2.35;
+
+                const auto pick_n = [&](int index) {
+                    const double value = std::sin(
+                        static_cast<double>(seed) * 51.17
+                        + static_cast<double>(column_index) * 269.5
+                        + static_cast<double>(row_index) * 183.3
+                        + static_cast<double>(index) * 97.13
+                    ) * 43758.5453;
+
+                    return value - std::floor(value);
+                };
+
+                // Midground companion: a second plant set into the
+                // same cell at a small offset, so masses overlap into
+                // continuous communities instead of lone specimens.
+                const auto place_companion = [&](bool tall) {
+                    const double cx =
+                        px + (pick_n(0) - 0.5) * 0.46;
+                    const double cz =
+                        pz + (pick_n(1) - 0.5) * 0.46;
+
+                    if (bed_point_blocked(cx, cz)) {
+                        return;
+                    }
+
+                    add_nettle(
+                        tall
+                            ? ((pick_n(2) < 0.5)
+                                   ? "tall_a" : "tall_b")
+                            : ((pick_n(2) < 0.5)
+                                   ? "medium_a" : "medium_b"),
+                        cx,
+                        cz,
+                        (tall ? 0.85 : 0.55) + 0.25 * pick_n(3),
+                        0.02
+                    );
+                };
+
+                if (front_strip) {
+                    // Foreground layer: broad leaves and large ferns
+                    // screen the bed edge along the walkway.
+                    if (pick_c < 0.38) {
+                        add_ground_fern(
+                            px, pz, 0.62 + 0.20 * pick_b, 0.02);
+                    } else if (pick_c < 0.68) {
+                        add_calathea(px, pz, 0.02);
+                    } else {
+                        add_shrub01(
+                            (pick_a < 0.5) ? "g" : "h",
+                            px, pz,
+                            0.34 + 0.14 * pick_b, 0.02);
+                    }
+                } else if (zone == 0) {
+                    // Nettle bed: an overlapping nettle mass carries
+                    // the midground; the wall base carries tall
+                    // background growth.
+                    if (near_wall) {
                         add_nettle(
-                            (pick_a < 0.5)
-                                ? "medium_a"
-                                : "medium_b",
-                            px,
-                            pz,
-                            0.50 + 0.30 * pick_b,
-                            0.02
-                        );
+                            (pick_a < 0.5) ? "tall_a" : "tall_b",
+                            px, pz,
+                            0.95 + 0.35 * pick_b, 0.02);
+                        if (pick_n(4) < 0.55) {
+                            place_companion(true);
+                        }
                     } else {
                         add_nettle(
-                            (pick_a < 0.5)
-                                ? "tall_a"
-                                : "tall_b",
-                            px,
-                            pz,
-                            0.60 + 0.30 * pick_b,
-                            0.02
-                        );
+                            (pick_a < 0.5) ? "medium_a" : "medium_b",
+                            px, pz,
+                            0.55 + 0.32 * pick_b, 0.02);
+                        if (pick_n(4) < 0.62) {
+                            place_companion(false);
+                        }
                     }
                 } else if (zone == 1) {
-                    // Broadleaf bed: calatheas and shrubs build a
-                    // continuous paddle-leaf canopy.
-                    if (pick_c < 0.32 && !near_wall) {
-                        add_calathea(px, pz, 0.02);
-                    } else if (pick_c < 0.58) {
+                    // Broadleaf bed: calathea and shrub 02 paddle
+                    // canopies overlap into a continuous band, with
+                    // nettles filling their shadow.
+                    if (near_wall) {
                         add_shrub02(
-                            (pick_a < 0.25)
-                                ? "a"
-                                : (pick_a < 0.5)
-                                    ? "b"
-                                    : (pick_a < 0.75)
-                                        ? "c"
-                                        : "d",
-                            px,
-                            pz,
-                            near_wall
-                                ? 0.80 + 0.15 * pick_b
-                                : 0.85 + 0.30 * pick_b,
-                            0.02
-                        );
-                    } else if (pick_c < 0.80) {
-                        add_nettle(
-                            (pick_a < 0.33)
-                                ? "medium_a"
-                                : (pick_a < 0.66)
-                                    ? "medium_b"
-                                    : "medium_a",
-                            px,
-                            pz,
-                            0.55 + 0.30 * pick_b,
-                            0.02
-                        );
+                            (pick_a < 0.25) ? "a"
+                                : (pick_a < 0.5) ? "b"
+                                : (pick_a < 0.75) ? "c" : "d",
+                            px, pz,
+                            1.05 + 0.30 * pick_b, 0.02);
+                        if (pick_n(4) < 0.60) {
+                            place_companion(true);
+                        }
                     } else {
-                        add_nettle(
-                            (pick_a < 0.5)
-                                ? "medium_b"
-                                : "tall_a",
-                            px,
-                            pz,
-                            0.60 + 0.30 * pick_b,
-                            0.02
-                        );
+                        if (pick_c < 0.40) {
+                            add_calathea(px, pz, 0.02);
+                        } else {
+                            add_shrub02(
+                                (pick_a < 0.25) ? "a"
+                                    : (pick_a < 0.5) ? "b"
+                                    : (pick_a < 0.75) ? "c" : "d",
+                                px, pz,
+                                0.85 + 0.28 * pick_b, 0.02);
+                        }
+                        if (pick_n(4) < 0.62) {
+                            place_companion(false);
+                        }
                     }
                 } else {
-                    // Shrub border along the rear wall.
-                    if (pick_c < 0.40) {
-                        add_shrub02(
-                            (pick_a < 0.25)
-                                ? "b"
-                                : (pick_a < 0.5)
-                                    ? "c"
-                                    : (pick_a < 0.75)
-                                        ? "d"
-                                        : "a",
-                            px,
-                            pz,
-                            0.90 + 0.35 * pick_b,
-                            0.02
-                        );
-                    } else {
-                        add_nettle(
-                            (pick_a < 0.5)
-                                ? "medium_a"
-                                : "tall_a",
-                            px,
-                            pz,
-                            0.75 + 0.30 * pick_b,
-                            0.02
-                        );
+                    // Shrub border along the rear wall: the tallest
+                    // layer, deepening the far end of the hall.
+                    add_shrub02(
+                        (pick_a < 0.25) ? "b"
+                            : (pick_a < 0.5) ? "c"
+                            : (pick_a < 0.75) ? "d" : "a",
+                        px, pz,
+                        1.10 + 0.40 * pick_b, 0.02);
+                    if (pick_n(4) < 0.62) {
+                        place_companion(true);
                     }
                 }
             }
@@ -5660,12 +5684,122 @@ HittableList make_greenhouse_scene() {
         }
     };
 
+    // Pond-margin transition: a ring of low clumps, moss pads and
+    // small stones blends the water's stone kerb into the planted
+    // bed through vegetation instead of a hard material edge.
+    for (double ang = 0.0; ang < 6.2832; ang += 0.38) {
+        const double ring_r =
+            2.08 + 0.28 * (0.5 + 0.5 * std::sin(ang * 3.7));
+        const double mx = -2.10 + std::cos(ang) * ring_r;
+        const double mz = std::sin(ang) * ring_r;
+
+        // Skip the walkway side and the rear rockery mass.
+        if (std::abs(mx) < 1.25) {
+            continue;
+        }
+
+        if (mx > -3.90 && mx < -1.72 &&
+            mz > -3.00 && mz < -1.45) {
+            continue;
+        }
+
+        const double pick_m =
+            std::abs(std::sin(ang * 12.9)) * 0.5
+            + std::abs(std::sin(ang * 5.3)) * 0.5;
+
+        if (pick_m < 0.42) {
+            add_moss(
+                (pick_m < 0.14) ? "moss_01_c_LOD0"
+                    : (pick_m < 0.28) ? "moss_01_f_LOD0"
+                    : "moss_01_a_LOD0",
+                mx, 0.02, mz,
+                0.30 + 0.12 * pick_m
+            );
+        } else if (pick_m < 0.74) {
+            add_shrub01(
+                (pick_m < 0.58) ? "g" : "i",
+                mx, mz,
+                0.32 + 0.14 * pick_m, 0.02
+            );
+        } else {
+            add_rock(
+                (pick_m < 0.88) ? "rock_moss_set_01_rock02"
+                    : "rock_moss_set_01_rock04",
+                mx, mz,
+                0.34 + 0.12 * pick_m, 0.0
+            );
+        }
+    }
+
+    // Walkway-edge strip: a continuous line of low clumps and moss
+    // hems the bed border so no bare soil strip shows along the
+    // paving.
+    const auto hem_walkway_edge = [&](
+        double z0, double z1, double x_side, int seed) {
+        double n = 0.0;
+
+        for (double z = z0; z <= z1 + 1e-9; z += 0.30) {
+            double jitter = std::sin(
+                static_cast<double>(seed) * 12.9898 + n * 78.233
+            ) * 43758.5453;
+            jitter -= std::floor(jitter);
+
+            double pick = std::sin(
+                static_cast<double>(seed) * 26.5432 + n * 37.719
+            ) * 43758.5453;
+            pick -= std::floor(pick);
+
+            n += 1.0;
+
+            const double px =
+                x_side + (jitter - 0.5) * 0.22;
+            const double pz = z + (pick - 0.5) * 0.22;
+
+            if (bed_point_blocked(px, pz)) {
+                continue;
+            }
+
+            if (pick < 0.55) {
+                add_shrub01(
+                    (pick < 0.28) ? "g" : "i",
+                    px, pz, 0.26 + 0.14 * jitter, 0.02);
+            } else {
+                add_moss(
+                    (pick < 0.78) ? "moss_01_c_LOD0"
+                        : "moss_01_e_LOD0",
+                    px, 0.02, pz, 0.22 + 0.10 * jitter);
+            }
+        }
+    };
+
+    hem_walkway_edge(-9.60, 2.60, -1.42, 61);
+    hem_walkway_edge(-9.60, 2.60, 1.42, 71);
+    hem_walkway_edge(-9.40, -6.20, -3.30, 81);
+    hem_walkway_edge(-9.40, -6.20, 3.30, 91);
+
     fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
     fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
     fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
-    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.62, 11, 0);
-    fill_bed(1.28, 3.98, -9.85, 3.30, 0.52, 23, 1);
-    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.50, 37, 2);
+    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
+    fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
+    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.46, 37, 2);
+
+    // Deep background: tall shrubs packed against the rear wall
+    // base, closing off the far end of the hall with height.
+    for (double bx = -3.90; bx <= 3.91; bx += 0.52) {
+        const double jx = bx + std::sin(bx * 12.7) * 0.18;
+        const double jh = 1.15 + 0.30 * std::abs(
+            std::sin(bx * 3.1));
+
+        add_shrub02(
+            (std::abs(jx) < 1.0) ? "c"
+                : (std::abs(jx) > 2.6) ? "a" : "d",
+            jx,
+            -11.02,
+            jh,
+            0.02
+        );
+    }
 
     // Side exhibition plinth.
     greenhouse_box(
