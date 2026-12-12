@@ -2658,15 +2658,15 @@ HittableList make_greenhouse_scene() {
     auto painted_steel = std::make_shared<BumpMappedMaterial>(
         std::make_shared<PrincipledBSDF>(
             std::make_shared<PerlinNoiseTexture>(
-                Vec3(0.050, 0.098, 0.065),
-                Vec3(0.095, 0.165, 0.108),
-                7.0,
-                3,
+                Vec3(0.042, 0.088, 0.056),
+                Vec3(0.105, 0.185, 0.120),
+                3.5,
+                4,
                 771),
             0.0,
             0.42),
         stone_bump_texture,
-        0.18
+        0.26
     );
 
     // Secondary ironwork tone: mullions, transomes and glazing bars
@@ -2969,15 +2969,42 @@ HittableList make_greenhouse_scene() {
     greenhouse_box(world, Vec3(-4.64, 4.12, -11.45),
         Vec3(4.64, 4.22, -11.25), iron);
 
-    // Roof cross rafters.
-    for (int i = 0; i <= 6; ++i) {
-        const double z = 3.85 - 2.4 * i;
+    // Roof cross rafters: real beams on the INSIDE face of the
+    // glass, one per wall module (every 1.5m, lining up with the
+    // wall mullions and columns below). Each rafter is a pair of
+    // slope-aligned quads with a small gap between them, so the
+    // beam keeps a visible thickness at every viewing angle instead
+    // of vanishing edge-on like a single flat ribbon.
+    for (double z = 3.00; z >= -10.51; z -= 1.5) {
+        const Vec3 eave_left(-4.499, 4.025, z);
+        const Vec3 ridge_left(-0.06, 5.905, z);
+        const Vec3 left_span = ridge_left - eave_left;
+
         world.add(std::make_shared<Quad>(
-            Vec3(-4.6, 4.04, z), Vec3(4.6, 1.98, 0),
-            Vec3(0, 0, -.075), iron));
+            eave_left - Vec3(0.0, 0.0, 0.0375),
+            left_span,
+            Vec3(0, 0, 0.075),
+            iron));
         world.add(std::make_shared<Quad>(
-            Vec3(0, 6.02, z), Vec3(4.6, -1.98, 0),
-            Vec3(0, 0, -.075), iron));
+            eave_left + Vec3(0.0, 0.0, 0.0375),
+            left_span,
+            Vec3(0, 0, 0.075),
+            iron));
+
+        const Vec3 ridge_right(0.14, 5.905, z);
+        const Vec3 eave_right(4.499, 4.025, z);
+        const Vec3 right_span = eave_right - ridge_right;
+
+        world.add(std::make_shared<Quad>(
+            ridge_right - Vec3(0.0, 0.0, 0.0375),
+            right_span,
+            Vec3(0, 0, 0.075),
+            iron));
+        world.add(std::make_shared<Quad>(
+            ridge_right + Vec3(0.0, 0.0, 0.0375),
+            right_span,
+            Vec3(0, 0, 0.075),
+            iron));
     }
 
     // Rear glazed wall and mullions.
@@ -3055,6 +3082,21 @@ HittableList make_greenhouse_scene() {
             Vec3(side_glass_right_x - 0.03, 0.76, pane_z[zi]),
             Vec3(side_glass_right_x + 0.03, 1.70, pane_z[zi + 1]),
             painted_steel
+        );
+
+        // Recessed horizontal groove across each panel face: paints
+        // a shadow line that splits the sheet into two courses.
+        greenhouse_box(
+            world,
+            Vec3(side_glass_left_x - 0.02, 1.17, pane_z[zi] + 0.06),
+            Vec3(side_glass_left_x + 0.05, 1.23, pane_z[zi + 1] - 0.06),
+            iron
+        );
+        greenhouse_box(
+            world,
+            Vec3(side_glass_right_x - 0.05, 1.17, pane_z[zi] + 0.06),
+            Vec3(side_glass_right_x + 0.02, 1.23, pane_z[zi + 1] - 0.06),
+            iron
         );
 
         // Raised seam at each panel joint: the sheet-metal jointing
