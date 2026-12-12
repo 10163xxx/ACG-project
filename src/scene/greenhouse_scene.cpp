@@ -2652,6 +2652,38 @@ HittableList make_greenhouse_scene() {
     auto iron = std::make_shared<PrincipledBSDF>(
         Vec3(0.045, 0.095, 0.065), 0.0, 0.48);
 
+    // Mottled painted steel for the exterior spandrel panels: two
+    // green tones plus a bump layer, so the sheets read as real
+    // painted metal with wear instead of flat coloured paper.
+    auto painted_steel = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            std::make_shared<PerlinNoiseTexture>(
+                Vec3(0.050, 0.098, 0.065),
+                Vec3(0.095, 0.165, 0.108),
+                7.0,
+                3,
+                771),
+            0.0,
+            0.42),
+        stone_bump_texture,
+        0.18
+    );
+
+    // Secondary ironwork tone: mullions, transomes and glazing bars
+    // sit one step lighter than the primary columns so the big
+    // members recede and the glass reads larger.
+    auto iron_light = std::make_shared<PrincipledBSDF>(
+        Vec3(0.16, 0.34, 0.24), 0.0, 0.55);
+
+    // Pale stone accent for caps and sills: the cream lines against
+    // the green frame give painted conservatories their crisp
+    // horizontal rhythm. Bump-mapped so the caps catch light.
+    auto cream_stone = std::make_shared<BumpMappedMaterial>(
+        std::make_shared<PrincipledBSDF>(
+            Vec3(0.62, 0.58, 0.46), 0.0, 0.60),
+        stone_bump_texture,
+        0.15);
+
     auto copper = std::make_shared<PrincipledBSDF>(
         Vec3(0.20, 0.12, 0.075), 0.0, 0.78);
 
@@ -2913,10 +2945,29 @@ HittableList make_greenhouse_scene() {
 
     greenhouse_box(world, Vec3(-.10, 5.98, -11.5),
         Vec3(.10, 6.20, 4), copper);
+
+    // Ridge cresting: a repeating finial every 1.5m turns the bare
+    // copper bar into the structure's crowning rhythm line.
+    for (double z = 3.50; z >= -11.0; z -= 1.5) {
+        greenhouse_box(world, Vec3(-0.045, 6.20, z - 0.045),
+            Vec3(0.045, 6.34, z + 0.045), iron_light);
+    }
+
+    greenhouse_box(world, Vec3(-0.075, 6.20, 3.75),
+        Vec3(0.075, 6.46, 3.90), iron_light);
     greenhouse_box(world, Vec3(-4.6, 3.91, -11.5),
         Vec3(-4.393, 4.12, 4), iron);
     greenhouse_box(world, Vec3(4.393, 3.91, -11.5),
         Vec3(4.6, 4.12, 4), iron);
+
+    // Eave gutter: an outward-stepped band above the fascia closes
+    // the roof edge with a shadow line instead of a bare rafter end.
+    greenhouse_box(world, Vec3(-4.64, 4.12, -11.45),
+        Vec3(-4.44, 4.22, 3.95), iron);
+    greenhouse_box(world, Vec3(4.44, 4.12, -11.45),
+        Vec3(4.64, 4.22, 3.95), iron);
+    greenhouse_box(world, Vec3(-4.64, 4.12, -11.45),
+        Vec3(4.64, 4.22, -11.25), iron);
 
     // Roof cross rafters.
     for (int i = 0; i <= 6; ++i) {
@@ -2938,15 +2989,21 @@ HittableList make_greenhouse_scene() {
     // Side-wall glazing: individual panes separated from metal frames.
     // The glass is slightly offset toward the interior to avoid
     // coplanar intersections with the structural mullions.
+    //
+    // The module is locked to the structural rhythm: columns stand
+    // every 3.0m, a slim mid-bay mullion splits each bay, and the
+    // glazing rows run 1.70-2.60-3.30-3.91 so every pane edge lands
+    // on either a column or a continuous rail.
     const double side_glass_left_x = -4.295;
     const double side_glass_right_x = 4.295;
 
-    const std::array<double, 10> pane_z = {
-        3.82, 2.14, 0.46, -1.22, -2.90, -4.58, -6.26, -7.94, -9.62, -11.30
+    const std::array<double, 12> pane_z = {
+        3.82, 3.00, 1.50, 0.00, -1.50, -3.00,
+        -4.50, -6.00, -7.50, -9.00, -10.15, -11.30
     };
 
     const std::array<double, 4> pane_y = {
-        0.76, 1.70, 2.80, 3.86
+        1.70, 2.60, 3.30, 3.91
     };
 
     for (std::size_t zi = 0; zi + 1 < pane_z.size(); ++zi) {
@@ -2959,9 +3016,11 @@ HittableList make_greenhouse_scene() {
             const Vec3 pane_u(0.0, 0.0, z_end - z_start);
             const Vec3 pane_v(0.0, pane_height, 0.0);
 
+            // One weathered pane per bay (middle segment) -- reads as
+            // age rather than a checkerboard.
             const auto pane_material =
-                ((zi + yi) % 2 == 0) ? glass_pane_wall
-                                     : glass_pane_wall_weathered;
+                (zi % 3 == 1) ? glass_pane_wall_weathered
+                              : glass_pane_wall;
 
             world.add(std::make_shared<Quad>(
                 Vec3(side_glass_left_x, y_start, z_start),
@@ -2989,48 +3048,119 @@ HittableList make_greenhouse_scene() {
             world,
             Vec3(side_glass_left_x - 0.03, 0.76, pane_z[zi]),
             Vec3(side_glass_left_x + 0.03, 1.70, pane_z[zi + 1]),
-            iron
+            painted_steel
         );
         greenhouse_box(
             world,
             Vec3(side_glass_right_x - 0.03, 0.76, pane_z[zi]),
             Vec3(side_glass_right_x + 0.03, 1.70, pane_z[zi + 1]),
-            iron
+            painted_steel
+        );
+
+        // Raised seam at each panel joint: the sheet-metal jointing
+        // that keeps painted spandrels from reading as paper.
+        if (zi + 1 < pane_z.size() - 1) {
+            greenhouse_box(
+                world,
+                Vec3(side_glass_left_x - 0.045,
+                     0.80,
+                     pane_z[zi + 1] - 0.015),
+                Vec3(side_glass_left_x + 0.015,
+                     1.66,
+                     pane_z[zi + 1] + 0.015),
+                iron
+            );
+            greenhouse_box(
+                world,
+                Vec3(side_glass_right_x - 0.015,
+                     0.80,
+                     pane_z[zi + 1] - 0.015),
+                Vec3(side_glass_right_x + 0.045,
+                     1.66,
+                     pane_z[zi + 1] + 0.015),
+                iron
+            );
+        }
+    }
+
+    // Vertical side-wall mullions: slim secondary members at the
+    // mid-bay positions, one step lighter than the columns.
+    for (double z : {1.50, -1.50, -4.50, -7.50, -10.15}) {
+        greenhouse_box(
+            world,
+            Vec3(-4.402, 0.72, z - 0.030),
+            Vec3(-4.342, 3.91, z + 0.030),
+            iron_light
+        );
+
+        greenhouse_box(
+            world,
+            Vec3(4.342, 0.72, z - 0.030),
+            Vec3(4.402, 3.91, z + 0.030),
+            iron_light
         );
     }
 
-    // Vertical side-wall mullions.
-    for (int z = 2; z >= -10; z -= 2) {
+    // Continuous horizontal rails on the structural plane: spandrel
+    // cap (cream sill accent), transome and clerestory sill.
+    for (const auto& rail : std::array<std::pair<double, int>, 3>{
+             std::make_pair(1.675, 0),
+             std::make_pair(2.5775, 0),
+             std::make_pair(3.2775, 0)}) {
+        const auto& rail_material =
+            (rail.second == 0) ? cream_stone : iron_light;
+
         greenhouse_box(
             world,
-            Vec3(-4.439, 0.72, z - 0.035),
-            Vec3(-4.347, 3.90, z + 0.035),
-            iron
+            Vec3(-4.439, rail.first, -11.5),
+            Vec3(-4.347, rail.first + 0.045, 4.0),
+            rail_material
         );
 
         greenhouse_box(
             world,
-            Vec3(4.347, 0.72, z - 0.035),
-            Vec3(4.439, 3.90, z + 0.035),
-            iron
+            Vec3(4.347, rail.first, -11.5),
+            Vec3(4.439, rail.first + 0.045, 4.0),
+            rail_material
         );
     }
 
-    // Horizontal side-wall glazing rails.
-    for (double y : {1.75, 2.85}) {
-        greenhouse_box(
-            world,
-            Vec3(-4.439, y, -11.5),
-            Vec3(-4.347, y + 0.055, 4.0),
-            iron
-        );
+    // Tertiary glazing bars: one thin vertical bar at each pane's
+    // center line, plus dense ticks subdividing the clerestory row
+    // -- the fine grid that makes painted ironwork read as crafted.
+    for (std::size_t zi = 0; zi + 1 < pane_z.size(); ++zi) {
+        const double z_center =
+            0.5 * (pane_z[zi] + pane_z[zi + 1]);
+        const double z_width = pane_z[zi + 1] - pane_z[zi];
 
-        greenhouse_box(
-            world,
-            Vec3(4.347, y, -11.5),
-            Vec3(4.439, y + 0.055, 4.0),
-            iron
-        );
+        for (const double x_glass :
+             {side_glass_left_x, side_glass_right_x}) {
+            greenhouse_box(
+                world,
+                Vec3(x_glass - 0.0125, 1.70, z_center - 0.0125),
+                Vec3(x_glass + 0.0125, 3.91, z_center + 0.0125),
+                iron_light
+            );
+
+            const int ticks = std::max(
+                1, static_cast<int>(z_width / 0.40));
+
+            for (int k = 1; k < ticks; ++k) {
+                const double tick_z =
+                    pane_z[zi] + z_width * k / ticks;
+
+                greenhouse_box(
+                    world,
+                    Vec3(x_glass - 0.010,
+                         3.30,
+                         tick_z - 0.010),
+                    Vec3(x_glass + 0.010,
+                         3.91,
+                         tick_z + 0.010),
+                    iron_light
+                );
+            }
+        }
     }
 
     // Rear wall glazing with a solid painted-steel spandrel below
@@ -3046,7 +3176,7 @@ HittableList make_greenhouse_scene() {
         world,
         Vec3(-4.385, 0.62, -11.36),
         Vec3(4.385, 1.20, -11.28),
-        iron
+        painted_steel
     );
 
     // Roof glazing: left slope.
@@ -3066,16 +3196,17 @@ HittableList make_greenhouse_scene() {
     ));
 
     // Slim pressure caps divide the roof glazing into believable panels.
-    // These sit just above the glass and follow each roof pitch.
-    for (double t : {0.25, 0.50, 0.75}) {
+    // These sit just above the glass, follow each roof pitch, and
+    // land on the same quarter-points as the wall grid.
+    for (double t : {0.25, 0.75}) {
         const double left_x = -4.554 + 4.508 * t;
         const double left_y = 4.08 + 1.94 * t;
 
         world.add(std::make_shared<Quad>(
             Vec3(left_x, left_y + 0.018, 3.82),
-            Vec3(0.035, 0.017, 0.0),
+            Vec3(0.05, 0.025, 0.0),
             Vec3(0.0, 0.0, -15.14),
-            iron
+            iron_light
         ));
 
         const double right_x = 0.04 + 4.508 * t;
@@ -3083,9 +3214,9 @@ HittableList make_greenhouse_scene() {
 
         world.add(std::make_shared<Quad>(
             Vec3(right_x, right_y + 0.018, 3.82),
-            Vec3(0.035, -0.017, 0.0),
+            Vec3(0.05, -0.025, 0.0),
             Vec3(0.0, 0.0, -15.14),
-            iron
+            iron_light
         ));
     }
 
@@ -3111,6 +3242,29 @@ HittableList make_greenhouse_scene() {
 
     add_gable_triangle(3.82);
     add_gable_triangle(-11.32);
+
+    // Gable fan: thin bars radiating from the apex to the base give
+    // the empty triangles a designed focus instead of bare glass.
+    const auto add_gable_fan = [&](double z, double inward) {
+        for (double base_x : {-3.26, -1.63, 1.63, 3.26}) {
+            const Vec3 apex(0.0, 5.98, z);
+            const Vec3 base(base_x, 3.90, z);
+
+            const Vec3 span = base - apex;
+            const Vec3 side = Vec3(span.y, -span.x, 0)
+                * (0.018 / span.length());
+
+            world.add(std::make_shared<Quad>(
+                apex - side * inward,
+                span,
+                side * 2.0,
+                iron_light
+            ));
+        }
+    };
+
+    add_gable_fan(3.82, 1.0);
+    add_gable_fan(-11.32, 1.0);
 
     // Knee walls close the 0.72 m slot under the perimeter glazing:
     // without them the house reads as floating glass and low sun
@@ -3143,6 +3297,32 @@ HittableList make_greenhouse_scene() {
         stone
     );
 
+    // Two-step knee-wall caps: the stepped overhang casts two
+    // horizontal shadow lines and the cream top course reads as a
+    // designed sill instead of a cut-off wall.
+    const auto add_knee_cap = [&](
+        double x0, double x1, double z0, double z1,
+        double ox, double oz) {
+        greenhouse_box(
+            world,
+            Vec3(x0 - 0.5 * ox, 0.76, z0 - 0.5 * oz),
+            Vec3(x1 + 0.5 * ox, 0.84, z1 + 0.5 * oz),
+            stone
+        );
+        greenhouse_box(
+            world,
+            Vec3(x0 - ox, 0.84, z0 - oz),
+            Vec3(x1 + ox, 0.90, z1 + oz),
+            cream_stone
+        );
+    };
+
+    add_knee_cap(-4.40, -4.30, -11.40, 3.90, 0.08, 0.08);
+    add_knee_cap(4.30, 4.40, -11.40, 3.90, 0.08, 0.08);
+    add_knee_cap(-4.40, 4.40, -11.40, -11.30, 0.08, 0.08);
+    add_knee_cap(-4.40, -1.36, 3.80, 3.90, 0.08, 0.08);
+    add_knee_cap(1.36, 4.40, 3.80, 3.90, 0.08, 0.08);
+
     greenhouse_box(
         world,
         Vec3(1.36, 0.0, 3.80),
@@ -3172,6 +3352,22 @@ HittableList make_greenhouse_scene() {
         Vec3(0.0, 3.18, 0.0),
         glass_pane
     ));
+
+    // Entrance portal: paired posts, a moulded lintel and a
+    // transome light frame the doorway as the front elevation's
+    // designed focus instead of a hole in the glass.
+    greenhouse_box(world, Vec3(-1.46, 0.72, 3.74),
+        Vec3(-1.34, 3.90, 3.90), iron_light);
+    greenhouse_box(world, Vec3(1.34, 0.72, 3.74),
+        Vec3(1.46, 3.90, 3.90), iron_light);
+    greenhouse_box(world, Vec3(-1.46, 3.62, 3.74),
+        Vec3(1.46, 3.78, 3.90), iron_light);
+    greenhouse_box(world, Vec3(-1.40, 3.28, 3.78),
+        Vec3(1.40, 3.34, 3.86), iron_light);
+    greenhouse_box(world, Vec3(-1.50, 0.72, 3.76),
+        Vec3(-1.34, 0.90, 3.88), cream_stone);
+    greenhouse_box(world, Vec3(1.34, 0.72, 3.76),
+        Vec3(1.50, 0.90, 3.88), cream_stone);
 
     // Imported botanical assets.
     auto anthurium_fallback =
