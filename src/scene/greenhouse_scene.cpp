@@ -3498,6 +3498,92 @@ HittableList make_greenhouse_scene() {
 
     const double pachira_pot_height = 0.52;
 
+    // Large-canopy layer: the packed pachira asset carries three
+    // more full tree variants (bark + leaves pairs) that were never
+    // placed, an island tree anchors the rear-right corner from the
+    // interior side for the first time, and extra monstera and
+    // anthurium specimens widen the big-leaf layer. All are bed-
+    // level placements, grounded like every other plant.
+    world.add(greenhouse_load_plant_obj(
+        "assets/pachira_aquatica_01_2k.blend/"
+        "pachira_aquatica_01_2k.obj",
+        pachira_fallback,
+        3.00,
+        Vec3(-2.60, 0.02, -8.40),
+        {
+            "pachira_aquatica_01_bark_a",
+            "pachira_aquatica_01_leaves_a"
+        }
+    ));
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/pachira_aquatica_01_2k.blend/"
+        "pachira_aquatica_01_2k.obj",
+        pachira_fallback,
+        2.70,
+        Vec3(2.70, 0.02, -8.30),
+        {
+            "pachira_aquatica_01_bark_c",
+            "pachira_aquatica_01_leaves_c"
+        }
+    ));
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/pachira_aquatica_01_2k.blend/"
+        "pachira_aquatica_01_2k.obj",
+        pachira_fallback,
+        2.20,
+        Vec3(3.30, 0.02, -7.30),
+        {
+            "pachira_aquatica_01_bark_b",
+            "pachira_aquatica_01_leaves_b"
+        }
+    ));
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/island_tree_02_2k.blend/island_tree_02_2k.obj",
+        exterior_foliage,
+        3.55,
+        Vec3(2.95, 0.02, -8.95),
+        { "island_tree_02_LOD1" }
+    ));
+
+    // Two more monsteras stand where the beds bend, adding the
+    // broad-leaf mid layer that was missing on the left.
+    world.add(greenhouse_load_plant_obj(
+        "assets/potted-split-leaf-monstera.obj",
+        monstera_fallback,
+        1.45,
+        Vec3(-2.95, 0.0, -5.30)
+    ));
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/potted-split-leaf-monstera.obj",
+        monstera_fallback,
+        1.35,
+        Vec3(2.55, 0.0, 0.75)
+    ));
+
+    // Wide anthurium varieties (previously unused in the packed
+    // asset) bridge the bed mid layer with tall paddle foliage.
+    world.add(greenhouse_load_plant_obj(
+        "assets/anthurium_botany_01_2k.blend/"
+        "anthurium_botany_01_2k.obj",
+        anthurium_fallback,
+        1.15,
+        Vec3(1.75, 0.02, -5.80),
+        { "anthurium_botany_04_d" }
+    ));
+
+    world.add(greenhouse_load_plant_obj(
+        "assets/anthurium_botany_01_2k.blend/"
+        "anthurium_botany_01_2k.obj",
+        anthurium_fallback,
+        0.80,
+        Vec3(-1.55, 0.02, -5.10),
+        { "anthurium_botany_06_f" }
+    ));
+
     greenhouse_add_tapered_pot(
         world,
         0.0,
