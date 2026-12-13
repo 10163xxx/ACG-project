@@ -2618,7 +2618,7 @@ HittableList make_greenhouse_scene() {
                     granite_lo[variant],
                     granite_hi[variant],
                     granite_scale[variant],
-                    3,
+                    2,
                     2026 + variant
                 )
             );
@@ -2665,7 +2665,7 @@ HittableList make_greenhouse_scene() {
                 4,
                 771)),
         stone_bump_texture,
-        0.26
+        0.20
     );
 
     // Secondary ironwork tone: mullions, transomes and glazing bars
