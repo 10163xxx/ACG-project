@@ -4266,6 +4266,21 @@ HittableList make_greenhouse_scene() {
         ));
     };
 
+    const auto add_shrub04 = [&](
+        const std::string& variant,
+        double x,
+        double z,
+        double height
+    ) {
+        world.add(greenhouse_load_plant_obj(
+            "assets/shrub_04_2k.blend/shrub_04_2k.obj",
+            shrub_fallback,
+            height,
+            Vec3(x, 0.0, z),
+            { "shrub_04_" + variant + "_LOD0" }
+        ));
+    };
+
     const auto add_nettle = [&](
         const std::string& variant,
         double x,
@@ -5100,6 +5115,9 @@ HittableList make_greenhouse_scene() {
     add_rock("rock_moss_set_01_rock01", -1.60, -1.35, 0.85, 0.0);
     add_rock("rock_moss_set_01_rock05", -3.45, -2.00, 0.60, 0.0);
     add_rock("rock_moss_set_01_rock06", -3.15, -1.70, 0.45, 0.0);
+    add_rock("rock_moss_set_01_rock02", -2.45, -1.85, 0.42, 0.0);
+    add_rock("rock_moss_set_01_rock04", -1.95, -2.45, 0.38, 0.0);
+    add_rock("rock_moss_set_01_rock05", -2.30, -2.75, 0.34, 0.0);
 
     add_moss("moss_01_c_LOD0", -2.80, 0.42, -2.10, 0.09);
     add_moss("moss_01_f_LOD0", -2.25, 0.30, -2.42, 0.08);
@@ -5274,6 +5292,18 @@ HittableList make_greenhouse_scene() {
         return std::abs(px) < 1.25;
     };
 
+    // Low-vegetation variant: moss and small clumps may grow
+    // between the rockery stones -- only the walkway, water and
+    // furniture remain off limits.
+    const auto bed_point_blocked_for_cover = [&](double px, double pz) {
+        if (px > -3.90 && px < -1.72 &&
+            pz > -3.00 && pz < -1.45) {
+            return false;
+        }
+
+        return bed_point_blocked(px, pz);
+    };
+
     const auto fill_bed = [&](
         double x0,
         double x1,
@@ -5361,8 +5391,8 @@ HittableList make_greenhouse_scene() {
                     std::abs(px) > 3.10;
 
                 // Foreground strip: the band along the walkway edge
-                // reads closest to the camera, so it carries broad
-                // leaves and large ferns as the front layer.
+                // reads closest to the camera -- broad leaves and
+                // large ferns as the front layer.
                 const bool front_strip =
                     std::abs(px) < 2.35;
 
@@ -5398,24 +5428,22 @@ HittableList make_greenhouse_scene() {
                                    ? "medium_a" : "medium_b"),
                         cx,
                         cz,
-                        (tall ? 0.85 : 0.55) + 0.25 * pick_n(3),
+                        (tall ? 1.08 : 0.78) + 0.34 * pick_n(3),
                         0.02
                     );
                 };
 
                 if (front_strip) {
-                    // Foreground layer: broad leaves and large ferns
-                    // screen the bed edge along the walkway.
+                    // Foreground layer: large ferns and broad
+                    // calathea paddles screen the bed edge.
                     if (pick_c < 0.38) {
                         add_ground_fern(
-                            px, pz, 0.62 + 0.20 * pick_b, 0.02);
+                            px, pz, 0.90 + 0.30 * pick_b, 0.02);
                     } else if (pick_c < 0.68) {
                         add_calathea(px, pz, 0.02);
                     } else {
-                        add_shrub01(
-                            (pick_a < 0.5) ? "g" : "h",
-                            px, pz,
-                            0.34 + 0.14 * pick_b, 0.02);
+                        add_shrub01("a", px, pz,
+                            1.02 + 0.34 * pick_b, 0.02);
                     }
                 } else if (zone == 0) {
                     // Nettle bed: an overlapping nettle mass carries
@@ -5425,45 +5453,58 @@ HittableList make_greenhouse_scene() {
                         add_nettle(
                             (pick_a < 0.5) ? "tall_a" : "tall_b",
                             px, pz,
-                            0.95 + 0.35 * pick_b, 0.02);
-                        if (pick_n(4) < 0.55) {
-                            place_companion(true);
+                            1.20 + 0.45 * pick_b, 0.02);
+                        if (pick_n(4) < 0.70) {
+                            if (pick_n(5) < 0.5) {
+                                add_shrub04("d", px, pz,
+                                    0.90 + 0.30 * pick_b);
+                            } else {
+                                place_companion(true);
+                            }
                         }
                     } else {
                         add_nettle(
                             (pick_a < 0.5) ? "medium_a" : "medium_b",
                             px, pz,
-                            0.55 + 0.32 * pick_b, 0.02);
-                        if (pick_n(4) < 0.62) {
+                            0.85 + 0.45 * pick_b, 0.02);
+                        if (pick_n(4) < 0.75) {
                             place_companion(false);
                         }
                     }
                 } else if (zone == 1) {
-                    // Broadleaf bed: calathea and shrub 02 paddle
-                    // canopies overlap into a continuous band, with
-                    // nettles filling their shadow.
+                    // Broadleaf bed: calathea and shrub 04 paddle and
+                    // branch canopies overlap into a continuous band,
+                    // with nettles filling their shadow.
                     if (near_wall) {
                         add_shrub02(
                             (pick_a < 0.25) ? "a"
                                 : (pick_a < 0.5) ? "b"
                                 : (pick_a < 0.75) ? "c" : "d",
                             px, pz,
-                            1.05 + 0.30 * pick_b, 0.02);
-                        if (pick_n(4) < 0.60) {
-                            place_companion(true);
+                            1.30 + 0.42 * pick_b, 0.02);
+                        if (pick_n(4) < 0.70) {
+                            if (pick_n(5) < 0.5) {
+                                add_shrub04("d", px, pz,
+                                    0.90 + 0.30 * pick_b);
+                            } else {
+                                place_companion(true);
+                            }
                         }
                     } else {
                         if (pick_c < 0.40) {
                             add_calathea(px, pz, 0.02);
+                        } else if (pick_c < 0.72) {
+                            add_shrub04(
+                                (pick_a < 0.5) ? "d" : "a",
+                                px, pz,
+                                1.10 + 0.40 * pick_b);
                         } else {
                             add_shrub02(
-                                (pick_a < 0.25) ? "a"
-                                    : (pick_a < 0.5) ? "b"
-                                    : (pick_a < 0.75) ? "c" : "d",
+                                (pick_a < 0.5) ? "c" : "d",
                                 px, pz,
-                                0.85 + 0.28 * pick_b, 0.02);
+                                1.00 + 0.35 * pick_b, 0.02);
                         }
-                        if (pick_n(4) < 0.62) {
+                        if (pick_n(4) < 0.75) {
                             place_companion(false);
                         }
                     }
@@ -5475,12 +5516,11 @@ HittableList make_greenhouse_scene() {
                             : (pick_a < 0.5) ? "c"
                             : (pick_a < 0.75) ? "d" : "a",
                         px, pz,
-                        1.10 + 0.40 * pick_b, 0.02);
-                    if (pick_n(4) < 0.62) {
+                        1.45 + 0.55 * pick_b, 0.02);
+                    if (pick_n(4) < 0.70) {
                         place_companion(true);
                     }
                 }
-            }
 
             ++column_index;
         }
@@ -5734,7 +5774,7 @@ HittableList make_greenhouse_scene() {
                 const double pz =
                     z + (pick(1) - 0.5) * 0.34;
 
-                if (bed_point_blocked(px, pz)) {
+                if (bed_point_blocked_for_cover(px, pz)) {
                     continue;
                 }
 
@@ -5744,7 +5784,7 @@ HittableList make_greenhouse_scene() {
                     "moss_01_d_LOD0", "moss_01_e_LOD0"
                 };
 
-                if (pick(2) < 0.74) {
+                if (pick(2) < 0.80) {
                     add_moss(
                         clumps[static_cast<int>(pick(3) * 5.99) % 6],
                         px,
@@ -5754,7 +5794,7 @@ HittableList make_greenhouse_scene() {
                     );
                 }
 
-                if (pick(5) < 0.66) {
+                if (pick(5) < 0.72) {
                     const char* grass = (pick(6) < 0.34)
                         ? "g"
                         : (pick(6) < 0.67)
@@ -5865,6 +5905,7 @@ HittableList make_greenhouse_scene() {
 
     fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
     fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
+    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.30, 79);
     fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
@@ -5877,14 +5918,13 @@ HittableList make_greenhouse_scene() {
         const double jh = 1.15 + 0.30 * std::abs(
             std::sin(bx * 3.1));
 
-        add_shrub02(
-            (std::abs(jx) < 1.0) ? "c"
-                : (std::abs(jx) > 2.6) ? "a" : "d",
-            jx,
-            -11.02,
-            jh,
-            0.02
-        );
+        if (std::abs(jx) > 2.2) {
+            add_shrub04(
+                (std::abs(jx) > 3.0) ? "a" : "d",
+                jx, -11.02, jh);
+        } else {
+            add_shrub02("d", jx, -11.02, jh, 0.02);
+        }
     }
 
     // Side exhibition plinth.
