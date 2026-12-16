@@ -5525,6 +5525,7 @@ HittableList make_greenhouse_scene() {
             ++column_index;
         }
     };
+    };
 
     // Wall-to-wall understory: nettle, shrub 02 and weed tufts pack
     // every remaining gap so the beds read as continuous jungle
@@ -6038,4 +6039,3 @@ HittableList make_greenhouse_scene() {
 
     return world;
 }
-
