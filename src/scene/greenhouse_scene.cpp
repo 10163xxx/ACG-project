@@ -101,9 +101,9 @@ static Vec3 greenhouse_plant_tint(double x, double z, double seed) {
     ) * 43758.5453;
 
     return Vec3(
-        0.94 + 0.12 * (value_a - std::floor(value_a)),
-        0.95 + 0.10 * (value_b - std::floor(value_b)),
-        0.93 + 0.12 * (value_c - std::floor(value_c))
+        0.58 + 0.12 * (value_a - std::floor(value_a)),
+        0.60 + 0.10 * (value_b - std::floor(value_b)),
+        0.58 + 0.12 * (value_c - std::floor(value_c))
     );
 }
 
