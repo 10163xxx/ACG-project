@@ -3691,20 +3691,31 @@ HittableList make_greenhouse_scene() {
             0.78
         );
 
+    // Calathea: the packed asset carries five plant variants side
+    // by side; each placement selects one (rotated by position) so
+    // single specimens stand alone instead of five plants stacking
+    // at one point.
     auto add_calathea = [&](double x, double z, double base_y) {
+        static const char* const variants[] = {
+            "calathea_orbifolia_01_a", "calathea_orbifolia_01_b",
+            "calathea_orbifolia_01_c", "calathea_orbifolia_01_d",
+            "calathea_orbifolia_01_e"
+        };
+
+        const double spin = std::sin(
+            x * 12.9898 + z * 78.233
+        ) * 43758.5453;
+
+        const int index = static_cast<int>(
+            (spin - std::floor(spin)) * 5.0) % 5;
+
         world.add(greenhouse_load_plant_obj(
             "assets/calathea_orbifolia_01_2k.blend/"
             "calathea_orbifolia_01_2k.obj",
             calathea_fallback,
             0.0,
             Vec3(x, base_y, z),
-            {
-                "calathea_orbifolia_01_a",
-                "calathea_orbifolia_01_b",
-                "calathea_orbifolia_01_c",
-                "calathea_orbifolia_01_d",
-                "calathea_orbifolia_01_e"
-            },
+            { variants[index] },
             1.25,
             greenhouse_plant_tint(x, z, 7.0)
         ));
@@ -3892,13 +3903,7 @@ HittableList make_greenhouse_scene() {
         calathea_fallback,
         0.0,
         Vec3(-2.50, BENCH_TOP_Y + 0.26, 2.35),
-        {
-            "calathea_orbifolia_01_a",
-            "calathea_orbifolia_01_b",
-            "calathea_orbifolia_01_c",
-            "calathea_orbifolia_01_d",
-            "calathea_orbifolia_01_e"
-        },
+        { "calathea_orbifolia_01_b" },
         0.55
     ));
 
@@ -5900,7 +5905,6 @@ HittableList make_greenhouse_scene() {
 
     fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.32, 41);
     fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.32, 53);
-    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.26, 79);
     fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.32, 67);
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.50, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.40, 23, 1);
