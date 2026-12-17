@@ -101,9 +101,9 @@ static Vec3 greenhouse_plant_tint(double x, double z, double seed) {
     ) * 43758.5453;
 
     return Vec3(
-        0.58 + 0.12 * (value_a - std::floor(value_a)),
-        0.60 + 0.10 * (value_b - std::floor(value_b)),
-        0.58 + 0.12 * (value_c - std::floor(value_c))
+        0.50 + 0.12 * (value_a - std::floor(value_a)),
+        0.76 + 0.10 * (value_b - std::floor(value_b)),
+        0.44 + 0.12 * (value_c - std::floor(value_c))
     );
 }
 
@@ -5466,7 +5466,7 @@ HittableList make_greenhouse_scene() {
                         add_nettle(
                             (pick_a < 0.5) ? "medium_a" : "medium_b",
                             px, pz,
-                            0.85 + 0.45 * pick_b, 0.02);
+                            0.95 + 0.50 * pick_b, 0.02);
                         if (pick_n(4) < 0.75) {
                             place_companion(false);
                         }
@@ -5516,7 +5516,7 @@ HittableList make_greenhouse_scene() {
                             : (pick_a < 0.5) ? "c"
                             : (pick_a < 0.75) ? "d" : "a",
                         px, pz,
-                        1.45 + 0.55 * pick_b, 0.02);
+                        1.60 + 0.60 * pick_b, 0.02);
                     if (pick_n(4) < 0.70) {
                         place_companion(true);
                     }
@@ -5843,10 +5843,10 @@ HittableList make_greenhouse_scene() {
                 0.30 + 0.12 * pick_m
             );
         } else if (pick_m < 0.74) {
-            add_shrub01(
-                (pick_m < 0.58) ? "g" : "i",
+            add_nettle(
+                (pick_m < 0.58) ? "medium_a" : "medium_b",
                 mx, mz,
-                0.32 + 0.14 * pick_m, 0.02
+                0.70 + 0.28 * pick_m, 0.02
             );
         } else {
             add_rock(
@@ -5904,13 +5904,13 @@ HittableList make_greenhouse_scene() {
     hem_walkway_edge(-9.40, -6.20, -3.30, 81);
     hem_walkway_edge(-9.40, -6.20, 3.30, 91);
 
-    fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
-    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
-    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.30, 79);
-    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
-    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
-    fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
-    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.46, 37, 2);
+    fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.32, 41);
+    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.32, 53);
+    fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.26, 79);
+    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.32, 67);
+    fill_bed(-3.60, -1.30, -9.85, -0.85, 0.50, 11, 0);
+    fill_bed(1.28, 3.98, -9.85, 3.30, 0.40, 23, 1);
+    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.40, 37, 2);
 
     // Deep background: tall shrubs packed against the rear wall
     // base, closing off the far end of the hall with height.

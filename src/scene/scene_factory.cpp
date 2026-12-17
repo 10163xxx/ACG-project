@@ -56,8 +56,14 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // the highlights. A slight aperture gives photographic DOF
         // with the foreground pond kept near the focal plane.
         s.environment_intensity = 0.70;
-        aperture = 0.015;
-        focus = 5.5;
+        aperture = 0.006;
+        focus = 8.0;
+        // The dense foliage and the dielectric glazing generate high
+        // per-pixel variance that the a-trous denoiser otherwise
+        // turns into blocky patches; a wider color sigma and a lower
+        // firefly clamp smooth the through-glass regions.
+        s.denoise_color_sigma = 0.7;
+        s.firefly_clamp = 5.0;
     } else {
         switch (request.test) {
         case TestKind::Mipmap:
