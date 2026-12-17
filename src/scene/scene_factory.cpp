@@ -50,12 +50,12 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // speckle, which no sample budget can wash out.
         s.point_lights.emplace_back(
             Vec3(17.0, 15.0, 19.0),
-            Vec3(9800.0, 9200.0, 8000.0)
+            Vec3(7300.0, 6900.0, 6000.0)
         );
         // The forest sky only fills the shadows; the sun carries
         // the highlights. A slight aperture gives photographic DOF
         // with the foreground pond kept near the focal plane.
-        s.environment_intensity = 0.70;
+        s.environment_intensity = 0.85;
         aperture = 0.006;
         focus = 8.0;
         // The dense foliage and the dielectric glazing generate high
