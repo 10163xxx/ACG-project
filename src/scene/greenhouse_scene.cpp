@@ -5791,19 +5791,13 @@ HittableList make_greenhouse_scene() {
                         px,
                         0.02,
                         pz,
-                        0.20 + 0.14 * pick(4)
+                        0.10 + 0.06 * pick(4)
                     );
                 }
 
                 if (pick(5) < 0.72) {
-                    const char* grass = (pick(6) < 0.34)
-                        ? "g"
-                        : (pick(6) < 0.67)
-                            ? "h"
-                            : "i";
-
-                    add_shrub01(grass, px, pz,
-                        0.28 + 0.18 * pick(7), 0.02);
+                    add_shrub01("a", px, pz,
+                        0.28 + 0.14 * pick(7), 0.02);
                 }
             }
 
