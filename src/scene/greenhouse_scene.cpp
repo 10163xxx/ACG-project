@@ -3477,8 +3477,11 @@ HittableList make_greenhouse_scene() {
     world.add(greenhouse_load_plant_obj(
         "assets/potted-split-leaf-monstera.obj",
         monstera_fallback,
-        1.55,
-        Vec3(2.70, 0.0, 1.55)
+        1.30,
+        Vec3(2.70, 0.0, 1.55),
+        {},
+        0.0,
+        greenhouse_plant_tint(2.70, 1.55, 7.0)
     ));
 
     // Background Pachira: a single tall focal silhouette.
@@ -3560,8 +3563,11 @@ HittableList make_greenhouse_scene() {
     world.add(greenhouse_load_plant_obj(
         "assets/potted-split-leaf-monstera.obj",
         monstera_fallback,
-        1.35,
-        Vec3(2.55, 0.0, 0.75)
+        1.00,
+        Vec3(2.55, 0.0, 0.75),
+        {},
+        0.0,
+        greenhouse_plant_tint(2.55, 0.75, 7.0)
     ));
 
     // Wide anthurium varieties (previously unused in the packed
@@ -3724,6 +3730,7 @@ HittableList make_greenhouse_scene() {
     // Broad-leaved calatheas grow straight out of the beds and
     // soften the hard edges of the paved areas.
     add_calathea(-2.25, -2.75, 0.02);
+    add_calathea(-1.50, -1.60, 0.02);
 
     // Hanging baskets suspended from the transverse roof ties.
     // They fill the empty upper volume without crowding the
@@ -5458,7 +5465,7 @@ HittableList make_greenhouse_scene() {
                         add_nettle(
                             (pick_a < 0.5) ? "tall_a" : "tall_b",
                             px, pz,
-                            1.20 + 0.45 * pick_b, 0.02);
+                            1.00 + 0.30 * pick_b, 0.02);
                         if (pick_n(4) < 0.70) {
                             if (pick_n(5) < 0.5) {
                                 add_shrub04("d", px, pz,
@@ -5468,10 +5475,21 @@ HittableList make_greenhouse_scene() {
                             }
                         }
                     } else {
-                        add_nettle(
-                            (pick_a < 0.5) ? "medium_a" : "medium_b",
-                            px, pz,
-                            0.95 + 0.50 * pick_b, 0.02);
+                        // Species rotation: nettles, ferns and dense
+                        // clumps interleave so the mid layer does not
+                        // read as one repeated radial rosette.
+                        if (pick_n(6) < 0.60) {
+                            add_nettle(
+                                (pick_a < 0.5) ? "medium_a" : "medium_b",
+                                px, pz,
+                                0.85 + 0.45 * pick_b, 0.02);
+                        } else if (pick_n(6) < 0.85) {
+                            add_ground_fern(
+                                px, pz, 0.95 + 0.35 * pick_b, 0.02);
+                        } else {
+                            add_shrub01("a", px, pz,
+                                0.70 + 0.24 * pick_b, 0.02);
+                        }
                         if (pick_n(4) < 0.75) {
                             place_companion(false);
                         }
@@ -5486,7 +5504,7 @@ HittableList make_greenhouse_scene() {
                                 : (pick_a < 0.5) ? "b"
                                 : (pick_a < 0.75) ? "c" : "d",
                             px, pz,
-                            1.30 + 0.42 * pick_b, 0.02);
+                            1.15 + 0.30 * pick_b, 0.02);
                         if (pick_n(4) < 0.70) {
                             if (pick_n(5) < 0.5) {
                                 add_shrub04("d", px, pz,
@@ -5499,6 +5517,11 @@ HittableList make_greenhouse_scene() {
                         if (pick_c < 0.40) {
                             add_calathea(px, pz, 0.02);
                         } else if (pick_c < 0.72) {
+                            add_shrub04(
+                                (pick_a < 0.5) ? "d" : "a",
+                                px, pz,
+                                1.10 + 0.40 * pick_b);
+                        } else if (pick_c < 0.60) {
                             add_shrub04(
                                 (pick_a < 0.5) ? "d" : "a",
                                 px, pz,
@@ -5521,7 +5544,7 @@ HittableList make_greenhouse_scene() {
                             : (pick_a < 0.5) ? "c"
                             : (pick_a < 0.75) ? "d" : "a",
                         px, pz,
-                        1.60 + 0.60 * pick_b, 0.02);
+                        1.30 + 0.40 * pick_b, 0.02);
                     if (pick_n(4) < 0.70) {
                         place_companion(true);
                     }
@@ -5914,7 +5937,7 @@ HittableList make_greenhouse_scene() {
     // base, closing off the far end of the hall with height.
     for (double bx = -3.90; bx <= 3.91; bx += 0.52) {
         const double jx = bx + std::sin(bx * 12.7) * 0.18;
-        const double jh = 1.15 + 0.30 * std::abs(
+        const double jh = 1.30 + 0.35 * std::abs(
             std::sin(bx * 3.1));
 
         if (std::abs(jx) > 2.2) {
