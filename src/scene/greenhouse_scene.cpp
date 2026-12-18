@@ -5932,6 +5932,77 @@ HittableList make_greenhouse_scene() {
     // moss pads and low clumps only, so the layer stays low.
     fill_ground_cover(1.28, 3.98, -0.85, 3.30, 0.30, 89);
     fill_ground_cover(-3.60, -1.30, -7.00, -3.00, 0.28, 97);
+
+    // Wall-base hems: continuous low planting along both side-wall
+    // and the rear-wall bases -- fills the bare band between the
+    // knee-wall cap and the bed surface.
+    for (double wz = -11.00; wz <= 3.60; wz += 0.28) {
+        for (double wx : {-3.90, 3.90}) {
+            const double j = std::abs(std::sin(
+                wx * 12.9 + wz * 78.2)) * 0.5
+                + std::abs(std::sin(wx * 5.3 + wz * 37.7)) * 0.5;
+            const double px = wx + (j - 0.5) * 0.30;
+            const double pz = wz + (std::sin(wz * 37.7) - 0.5) * 0.22;
+
+            if (std::abs(px) < 1.25 || bed_point_blocked(px, pz)) {
+                continue;
+            }
+
+            if (j < 0.50) {
+                add_moss(
+                    (j < 0.18) ? "moss_01_c_LOD0"
+                        : (j < 0.34) ? "moss_01_f_LOD0"
+                        : "moss_01_g_LOD0",
+                    px, 0.02, pz, 0.10 + 0.06 * j);
+            } else {
+                add_shrub01(
+                    (j < 0.75) ? "a" : "h",
+                    px, pz, 0.30 + 0.18 * j, 0.02);
+            }
+        }
+    }
+
+    // Right-bed front strip: dense low planting fills the bare
+    // soil between the walkway kerb and the bed's mid layer.
+    for (double rz = -0.60; rz <= 2.80; rz += 0.32) {
+        const double j = std::abs(std::sin(rz * 12.9 + 7.0))
+            * 43758.5453;
+        const double jn = j - std::floor(j);
+        const double px = 1.42 + jn * 0.55;
+        const double pz = rz + (std::sin(rz * 37.7) - 0.5) * 0.20;
+
+        if (bed_point_blocked_for_cover(px, pz)) {
+            continue;
+        }
+
+        if (jn < 0.55) {
+            add_ground_fern(px, pz, 0.50 + 0.28 * jn, 0.02);
+        } else {
+            add_shrub01("a", px, pz,
+                0.32 + 0.20 * jn, 0.02);
+        }
+    }
+
+    // Left-bed mid-rear: fill the gaps between the rockery margin
+    // and the rear border with low ferns and clumps.
+    for (double lz = -7.20; lz <= -3.20; lz += 0.30) {
+        const double j = std::abs(std::sin(lz * 12.9 + 3.0))
+            * 43758.5453;
+        const double jn = j - std::floor(j);
+        const double px = -2.20 - jn * 0.60;
+        const double pz = lz + (std::sin(lz * 37.7) - 0.5) * 0.24;
+
+        if (bed_point_blocked_for_cover(px, pz)) {
+            continue;
+        }
+
+        if (jn < 0.50) {
+            add_ground_fern(px, pz, 0.55 + 0.32 * jn, 0.02);
+        } else {
+            add_shrub01("a", px, pz,
+                0.34 + 0.20 * jn, 0.02);
+        }
+    }
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
     fill_bed(-3.60, 3.60, -10.85, -9.95, 0.32, 37, 2);
