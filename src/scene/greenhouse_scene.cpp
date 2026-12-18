@@ -5402,9 +5402,147 @@ HittableList make_greenhouse_scene() {
                 const bool near_wall =
                     std::abs(px) > 3.10;
 
-                // DEBUG STUB: zone chain disabled for bisect
-                if (zone == 0) {
-                    add_nettle("medium_a", px, pz, 0.80, 0.02);
+                // Foreground strip: the band along the walkway edge
+                // reads closest to the camera -- broad leaves and
+                // large ferns as the front layer.
+                const bool front_strip =
+                    std::abs(px) < 2.35;
+
+                const auto pick_n = [&](int index) {
+                    const double value = std::sin(
+                        static_cast<double>(seed) * 51.17
+                        + static_cast<double>(column_index) * 269.5
+                        + static_cast<double>(row_index) * 183.3
+                        + static_cast<double>(index) * 97.13
+                    ) * 43758.5453;
+
+                    return value - std::floor(value);
+                };
+
+                // Midground companion: a second plant set into the
+                // same cell at a small offset, so masses overlap into
+                // continuous communities instead of lone specimens.
+                const auto place_companion = [&](bool tall) {
+                    const double cx =
+                        px + (pick_n(0) - 0.5) * 0.46;
+                    const double cz =
+                        pz + (pick_n(1) - 0.5) * 0.46;
+
+                    if (bed_point_blocked(cx, cz)) {
+                        return;
+                    }
+
+                    add_nettle(
+                        tall
+                            ? ((pick_n(2) < 0.5)
+                                   ? "tall_a" : "tall_b")
+                            : ((pick_n(2) < 0.5)
+                                   ? "medium_a" : "medium_b"),
+                        cx,
+                        cz,
+                        (tall ? 1.08 : 0.78) + 0.34 * pick_n(3),
+                        0.02
+                    );
+                };
+
+                if (front_strip) {
+                    // Foreground layer: large ferns and broad
+                    // calathea paddles screen the bed edge.
+                    if (pick_c < 0.38) {
+                        add_ground_fern(
+                            px, pz, 0.90 + 0.30 * pick_b, 0.02);
+                    } else if (pick_c < 0.68) {
+                        add_calathea(px, pz, 0.02);
+                    } else {
+                        add_shrub01("a", px, pz,
+                            1.02 + 0.34 * pick_b, 0.02);
+                    }
+                } else if (zone == 0) {
+                    // Nettle bed: an overlapping nettle mass carries
+                    // the midground; the wall base carries tall
+                    // background growth.
+                    if (near_wall) {
+                        add_nettle(
+                            (pick_a < 0.5) ? "tall_a" : "tall_b",
+                            px, pz,
+                            1.20 + 0.45 * pick_b, 0.02);
+                        if (pick_n(4) < 0.70) {
+                            if (pick_n(5) < 0.5) {
+                                add_shrub04("d", px, pz,
+                                    0.90 + 0.30 * pick_b);
+                            } else {
+                                place_companion(true);
+                            }
+                        }
+                    } else {
+                        // Species rotation: nettles, ferns and dense
+                        // clumps interleave so the mid layer does not
+                        // read as one repeated radial rosette.
+                        if (pick_n(6) < 0.60) {
+                            add_nettle(
+                                (pick_a < 0.5) ? "medium_a" : "medium_b",
+                                px, pz,
+                                0.85 + 0.45 * pick_b, 0.02);
+                        } else if (pick_n(6) < 0.85) {
+                            add_ground_fern(
+                                px, pz, 0.95 + 0.35 * pick_b, 0.02);
+                        } else {
+                            add_shrub01("a", px, pz,
+                                0.70 + 0.24 * pick_b, 0.02);
+                        }
+                        if (pick_n(4) < 0.75) {
+                            place_companion(false);
+                        }
+                    }
+                } else if (zone == 1) {
+                    // Broadleaf bed: calathea and shrub 04 paddle and
+                    // branch canopies overlap into a continuous band,
+                    // with nettles filling their shadow.
+                    if (near_wall) {
+                        add_shrub02(
+                            (pick_a < 0.25) ? "a"
+                                : (pick_a < 0.5) ? "b"
+                                : (pick_a < 0.75) ? "c" : "d",
+                            px, pz,
+                            1.30 + 0.42 * pick_b, 0.02);
+                        if (pick_n(4) < 0.70) {
+                            if (pick_n(5) < 0.5) {
+                                add_shrub04("d", px, pz,
+                                    0.90 + 0.30 * pick_b);
+                            } else {
+                                place_companion(true);
+                            }
+                        }
+                    } else {
+                        if (pick_c < 0.40) {
+                            add_calathea(px, pz, 0.02);
+                        } else if (pick_c < 0.72) {
+                            add_shrub04(
+                                (pick_a < 0.5) ? "d" : "a",
+                                px, pz,
+                                1.10 + 0.40 * pick_b);
+                        } else {
+                            add_shrub02(
+                                (pick_a < 0.5) ? "c" : "d",
+                                px, pz,
+                                1.00 + 0.35 * pick_b, 0.02);
+                        }
+                        if (pick_n(4) < 0.75) {
+                            place_companion(false);
+                        }
+                    }
+                } else {
+                    // Shrub border along the rear wall: the tallest
+                    // layer, deepening the far end of the hall.
+                    add_shrub02(
+                        (pick_a < 0.25) ? "b"
+                            : (pick_a < 0.5) ? "c"
+                            : (pick_a < 0.75) ? "d" : "a",
+                        px, pz,
+                        1.45 + 0.55 * pick_b, 0.02);
+                    if (pick_n(4) < 0.70) {
+                        place_companion(true);
+                    }
                 }
 
             ++column_index;
