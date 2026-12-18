@@ -5786,6 +5786,13 @@ HittableList make_greenhouse_scene() {
     fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
     fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
     fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
+
+    // Targeted gap-fill for the two areas the review flagged: the
+    // right bed's front section and the left bed's mid-rear. Tighter
+    // passes that plant INTO the gaps between existing specimens --
+    // moss pads and low clumps only, so the layer stays low.
+    fill_ground_cover(1.28, 3.98, -0.85, 3.30, 0.30, 89);
+    fill_ground_cover(-3.60, -1.30, -7.00, -3.00, 0.28, 97);
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
     fill_bed(-3.60, 3.60, -10.85, -9.95, 0.46, 37, 2);
