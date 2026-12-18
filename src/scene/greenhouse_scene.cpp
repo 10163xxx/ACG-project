@@ -5725,7 +5725,7 @@ HittableList make_greenhouse_scene() {
             add_nettle(
                 (pick_m < 0.58) ? "medium_a" : "medium_b",
                 mx, mz,
-                0.60 + 0.22 * pick_m, 0.02
+                0.80 + 0.28 * pick_m, 0.02
             );
         } else {
             add_rock(
@@ -5786,6 +5786,7 @@ HittableList make_greenhouse_scene() {
     fill_ground_cover(-3.60, -1.30, -9.85, -0.85, 0.38, 41);
     fill_ground_cover(1.28, 3.98, -9.85, 3.30, 0.38, 53);
     fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.38, 67);
+    fill_ground_cover(-3.60, 3.60, -10.85, -9.95, 0.28, 101);
 
     // Targeted gap-fill for the two areas the review flagged: the
     // right bed's front section and the left bed's mid-rear. Tighter
@@ -5795,13 +5796,13 @@ HittableList make_greenhouse_scene() {
     fill_ground_cover(-3.60, -1.30, -7.00, -3.00, 0.28, 97);
     fill_bed(-3.60, -1.30, -9.85, -0.85, 0.58, 11, 0);
     fill_bed(1.28, 3.98, -9.85, 3.30, 0.46, 23, 1);
-    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.46, 37, 2);
+    fill_bed(-3.60, 3.60, -10.85, -9.95, 0.32, 37, 2);
 
     // Deep background: tall shrubs packed against the rear wall
     // base, closing off the far end of the hall with height.
-    for (double bx = -3.90; bx <= 3.91; bx += 0.52) {
+    for (double bx = -3.90; bx <= 3.91; bx += 0.44) {
         const double jx = bx + std::sin(bx * 12.7) * 0.18;
-        const double jh = 1.30 + 0.35 * std::abs(
+        const double jh = 1.50 + 0.40 * std::abs(
             std::sin(bx * 3.1));
 
         if (std::abs(jx) > 2.2) {
