@@ -194,10 +194,17 @@ private:
             return 0.0;
         }
 
-        return opacity_ * std::clamp(
+        // Binary alpha test: threshold the (possibly mip-filtered)
+        // sampled opacity so leaf cutouts stay hard at every viewing
+        // distance -- mip-averaged boundaries would otherwise become
+        // progressively translucent as the mip level rises, making
+        // dense foliage read as translucent film.
+        const double coverage = opacity_ * std::clamp(
             map_opacity,
             0.0,
             1.0
         );
+
+        return coverage >= 0.5 ? 1.0 : 0.0;
     }
 };
