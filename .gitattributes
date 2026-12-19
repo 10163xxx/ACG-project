@@ -1,0 +1,4 @@
+# Generated binary textures. Git takes a file for text when its first
+# bytes hold no NUL, and autocrlf then rewrites every 0x0A pixel value
+# on checkout; keep these files byte-exact.
+assets/gallery/*.ppm binary

@@ -127,17 +127,61 @@ int main(int argc, char** argv) {
     const int ray_count = argc > 2 ? std::max(1000, std::stoi(argv[2])) : 50000;
     const int repetitions = argc > 3 ? std::max(1, std::stoi(argv[3])) : 3;
 
+    // "uniform" scatters similar spheres over the whole volume, a
+    // layout where a median split is already close to optimal.
+    // "clustered" packs most spheres into a few tight clusters among
+    // a few large stragglers: the skewed layout the surface area
+    // heuristic is for.
+    const std::string layout = argc > 4 ? argv[4] : "uniform";
+
+    if (layout != "uniform" && layout != "clustered") {
+        std::cerr << "Unknown layout: " << layout
+                  << " (expected uniform or clustered).\n";
+        return 2;
+    }
+
     std::mt19937_64 rng(20261014);
     std::uniform_real_distribution<double> xy(-30.0, 30.0);
     std::uniform_real_distribution<double> zdist(-80.0, -5.0);
     std::uniform_real_distribution<double> radius(0.15, 0.65);
 
+    const bool clustered = layout == "clustered";
+    std::vector<Vec3> cluster_centers;
+    std::uniform_int_distribution<std::size_t> cluster_pick(0, 9);
+    std::normal_distribution<double> cluster_spread(0.0, 1.7);
+    std::uniform_real_distribution<double> small_radius(0.15, 0.45);
+    std::uniform_real_distribution<double> large_radius(2.0, 3.2);
+
+    if (clustered) {
+        for (int index = 0; index < 10; ++index) {
+            cluster_centers.emplace_back(xy(rng), xy(rng), zdist(rng));
+        }
+    }
+
     std::vector<std::shared_ptr<const Hittable>> objects;
     objects.reserve(static_cast<std::size_t>(sphere_count));
     HittableList linear;
     for (int i = 0; i < sphere_count; ++i) {
-        auto sphere = std::make_shared<Sphere>(
-            Vec3(xy(rng), xy(rng), zdist(rng)), radius(rng));
+        Vec3 center(xy(rng), xy(rng), zdist(rng));
+        double sphere_radius = radius(rng);
+
+        if (clustered) {
+            // One large sphere in every fifty, the rest in clusters.
+            if (i % 50 == 0) {
+                sphere_radius = large_radius(rng);
+            } else {
+                const Vec3& anchor = cluster_centers[cluster_pick(rng)];
+
+                center = Vec3(
+                    anchor.x + cluster_spread(rng),
+                    anchor.y + cluster_spread(rng),
+                    anchor.z + cluster_spread(rng)
+                );
+                sphere_radius = small_radius(rng);
+            }
+        }
+
+        auto sphere = std::make_shared<Sphere>(center, sphere_radius);
         objects.push_back(sphere);
         linear.add(sphere);
     }
@@ -177,7 +221,8 @@ int main(int argc, char** argv) {
 
     std::cout << "ACG BVH benchmark (deterministic seed=20261014)\n"
               << "Spheres: " << sphere_count << ", rays: " << ray_count
-              << ", repetitions: " << repetitions << "\n"
+              << ", repetitions: " << repetitions
+              << ", layout: " << layout << "\n"
               << "All times are wall-clock milliseconds; build time excludes scene generation.\n\n"
               << std::left << std::setw(22) << "Method"
               << std::right << std::setw(15) << "Build ms"

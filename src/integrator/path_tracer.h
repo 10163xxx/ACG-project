@@ -36,13 +36,15 @@ public:
     explicit PathTracer(
         int max_depth = 20,
         int russian_roulette_start_depth = 5,
-        double firefly_clamp = 0.0
+        double firefly_clamp = 0.0,
+        bool next_event_estimation = true
     )
         : max_depth_(max_depth),
           russian_roulette_start_depth_(
               russian_roulette_start_depth
           ),
-          firefly_clamp_(firefly_clamp) {
+          firefly_clamp_(firefly_clamp),
+          next_event_estimation_(next_event_estimation) {
         if (max_depth_ <= 0) {
             throw std::invalid_argument(
                 "PathTracer max_depth must be positive."
@@ -261,8 +263,14 @@ public:
                 }
             }
 
-            const Vec3 direct_lighting =
-                hit.is_volume
+            // Without next-event estimation every emitter is reached
+            // by BSDF sampling alone: no shadow rays are cast, and
+            // the emission and environment hits below keep their full
+            // weight because no light-sampled strategy shares them.
+            Vec3 direct_lighting(0.0, 0.0, 0.0);
+
+            if (next_event_estimation_) {
+                direct_lighting = hit.is_volume
                     ? DirectLighting::estimate_volume_lighting(
                         hit,
                         *hit.material,
@@ -283,6 +291,7 @@ public:
                         point_lights,
                         environment
                     );
+            }
 
             Vec3 direct_contribution =
                 throughput * direct_lighting;
@@ -395,10 +404,9 @@ public:
             // to the BSDF and NEE path densities and cancels in
             // their MIS ratio.
             if (!scatter_info.is_straight_through) {
-                previous_scatter_used_nee =
-                    hit.is_volume
-                        ? true
-                        : hit.material->supports_direct_lighting();
+                previous_scatter_used_nee = next_event_estimation_
+                    && (hit.is_volume
+                        || hit.material->supports_direct_lighting());
 
                 previous_scatter_point = hit.point;
 
@@ -458,6 +466,7 @@ private:
     int max_depth_;
     int russian_roulette_start_depth_;
     double firefly_clamp_;
+    bool next_event_estimation_;
 
     // Scales a sample contribution down to the luminance cap while
     // preserving its color. Rare high-radiance paths would otherwise

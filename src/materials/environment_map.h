@@ -144,6 +144,13 @@ public:
         intensity_ = intensity;
     }
 
+    // Bilinear filtering blends the four texels around a lookup
+    // direction. Off keeps the single-texel lookup, which shows the
+    // map's texel grid once a texel spans several pixels.
+    void set_bilinear_filtering(bool enabled) {
+        bilinear_ = enabled;
+    }
+
     Vec3 evaluate(const Vec3& direction) const {
         if (empty()) {
             return Vec3(0.0, 0.0, 0.0);
@@ -165,6 +172,42 @@ public:
             / 3.14159265358979323846;
 
         const double wrapped_u = u - std::floor(u);
+
+        if (bilinear_) {
+            // Texel centers sit half a texel in from the edge, as
+            // sample_direction() assumes. Longitude wraps; latitude
+            // clamps at the poles.
+            const double fx = wrapped_u * width_ - 0.5;
+            const double fy = v * height_ - 0.5;
+
+            const int x0 = static_cast<int>(std::floor(fx));
+            const int y0 = static_cast<int>(std::floor(fy));
+
+            const double tx = fx - x0;
+            const double ty = fy - y0;
+
+            const auto texel = [&](int x, int y) -> const Vec3& {
+                x %= width_;
+
+                if (x < 0) {
+                    x += width_;
+                }
+
+                y = std::clamp(y, 0, height_ - 1);
+
+                return pixels_[
+                    static_cast<std::size_t>(y) * width_
+                    + static_cast<std::size_t>(x)
+                ];
+            };
+
+            return (
+                texel(x0, y0) * ((1.0 - tx) * (1.0 - ty))
+                + texel(x0 + 1, y0) * (tx * (1.0 - ty))
+                + texel(x0, y0 + 1) * ((1.0 - tx) * ty)
+                + texel(x0 + 1, y0 + 1) * (tx * ty)
+            ) * intensity_;
+        }
 
         const int x = std::clamp(
             static_cast<int>(wrapped_u * width_),
@@ -334,6 +377,7 @@ private:
     std::vector<Vec3> pixels_;
 
     double intensity_ = 1.0;
+    bool bilinear_ = false;
     std::vector<double> cdf_;
     std::vector<double> weights_;
 

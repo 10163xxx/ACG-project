@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -231,6 +232,34 @@ public:
 
     AABB bounding_box() const override {
         return box_;
+    }
+
+    // Debug visualization support: depth-first visit of every node in
+    // this subtree with its bounding box, its depth (the root is 0)
+    // and whether it is a leaf. A leaf also reports how many
+    // primitives it holds; interior nodes report zero. Subtrees past
+    // max_depth are not visited.
+    void visit_nodes(
+        const std::function<void(const AABB&, int, bool, std::size_t)>&
+            visitor,
+        int depth = 0,
+        int max_depth = std::numeric_limits<int>::max()
+    ) const {
+        visitor(
+            box_,
+            depth,
+            is_leaf_,
+            is_leaf_ ? leaf_objects_.size() : 0
+        );
+
+        if (is_leaf_ || depth >= max_depth) {
+            return;
+        }
+
+        static_cast<const BVHNode*>(left_.get())
+            ->visit_nodes(visitor, depth + 1, max_depth);
+        static_cast<const BVHNode*>(right_.get())
+            ->visit_nodes(visitor, depth + 1, max_depth);
     }
 
 private:

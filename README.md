@@ -1,4 +1,3 @@
-
 # ACG Path Tracer
 
 A CPU-based path tracer developed in C++17 for the Advanced Computer Graphics (ACG) 2026 course.
@@ -86,16 +85,20 @@ ACG-project/
 │   ├── sampling/       # Sampling and PDF utilities
 │   ├── acceleration/   # BVH and SAH acceleration
 │   ├── integrator/     # Path tracing and light transport
-│   ├── scene/          # Scene definitions and asset integration
-│   └── output/         # Image output utilities
+│   ├── scene/          # Scene definitions, the feature gallery and asset integration
+│   └── output/         # Image output utilities and the BVH debug overlay
 ├── tests/              # Tests and benchmarks
 ├── scripts/
 │   ├── render.ps1      # Rendering automation
+│   ├── build_gallery.py        # Renders the feature gallery and composes its figures
+│   ├── make_gallery_textures.py  # Authors the textures the gallery scenes use
 │   └── convert_ppm_to_jpg.py
 ├── assets/
-│   └── models/         # External models and related assets
+│   ├── models/         # External models and related assets
+│   └── gallery/        # Procedurally authored gallery textures
 └── results/
-    └── renders/        # Rendered images
+    ├── renders/        # Rendered images
+    └── figures/        # Labelled feature-gallery figures
 ```
 
 ## Requirements
@@ -183,6 +186,20 @@ directly, e.g. for a full-HD deliverable:
 build\Release\path_tracer.exe --scene greenhouse --width 1920 --height 1080
 ```
 
+`--samples N` overrides the sample count of any scene and
+`--rr-depth N` sets the bounce at which Russian roulette starts.
+`--env-bilinear` blends the four environment texels around a lookup
+direction instead of taking the nearest one, which removes the texel
+grid a 2K map shows through the glazing; the existing greenhouse
+renders were made without it. `-EnvBilinear` passes it through the
+render script.
+`--accel sah` traces a frame through the project's own binned SAH
+BVH instead of embree (`--accel embree`). Embree is the default
+backend whenever `third_party/embree` is present; without it the
+renderer builds on its own BVH. `--output <file.ppm>` writes the image
+to that file instead of the scene's default, e.g. to render a variant
+next to an existing image.
+
 The default output files are:
 
 ```text
@@ -193,14 +210,49 @@ results/renders/greenhouse_scene.jpg
 Render the UV test scene:
 
 ```powershell
-.\scripts\render.ps1 -Config Release -Scene UVTest
+.\scripts\render.ps1 -Config Release -Scene Test -Test UV
 ```
 
 Render the volume test scene:
 
 ```powershell
-.\scripts\render.ps1 -Config Release -Scene VolumeTest
+.\scripts\render.ps1 -Config Release -Scene Test -Test Volume
 ```
+
+### Feature Gallery
+
+Small scenes that each isolate one group of the announced features:
+path tracing and lighting, materials, textures, HDR environment
+lighting, participating media, camera effects and the SAH BVH.
+`path_tracer --help` lists the panels. Render one:
+
+```powershell
+.\scripts\render.ps1 -Config Release -Scene Gallery -Panel materials
+```
+
+or render every panel and compose the labelled figures in
+`results/figures/` in one go (`--quick` renders a half-size draft):
+
+```powershell
+py scripts/build_gallery.py
+```
+
+The panels are kept as `results/renders/gallery_<panel>.jpg`.
+`results/GALLERY.md` maps each announced feature to its figure.
+
+### BVH Benchmark
+
+`benchmark_bvh` traces the same rays through a linear list, a
+median-split BVH and the SAH BVH, and checks that all three report
+identical hit counts:
+
+```powershell
+.\build\Release\benchmark_bvh.exe 4000 100000 5 clustered
+```
+
+The arguments are the sphere count, the ray count, the repetitions
+and the layout: `uniform` scatters similar spheres, `clustered`
+packs most of them into a few tight clusters among large ones.
 
 To build before rendering, add `-Build`:
 

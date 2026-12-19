@@ -181,3 +181,19 @@ For every new external asset, record:
 - Local path: assets/boulder_01_2k.blend/
 - Original files: Blender project with PBR textures
 - Modifications: Mesh objects exported to OBJ with headless Blender (LOD0); diffuse texture converted to P6 PPM for the renderer; MTL rewritten for the renderer; roughness and normal maps are not currently used. Placed half submerged in the greenhouse pond. The Blender project itself is kept locally and not committed.
+
+## Project-Authored Assets
+
+### Gallery textures
+- Source: authored in this project by `scripts/make_gallery_textures.py`
+  (procedural: tileable value noise and brick geometry, generated with NumPy)
+- Local paths:
+  - assets/gallery/tiles_color.ppm
+  - assets/gallery/bricks_height.ppm
+  - assets/gallery/bricks_normal.ppm
+  - assets/gallery/paint_color.ppm
+  - assets/gallery/paint_metallic.ppm
+  - assets/gallery/paint_roughness.ppm
+- Original files: none; no external source material
+- Modifications: regenerated deterministically (fixed seed) by the script
+- Use: feature gallery scenes (`src/scene/gallery_scenes.cpp`)

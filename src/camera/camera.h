@@ -155,6 +155,56 @@ public:
         return ray;
     }
 
+    // Camera-space coordinates of a world point: x to the right, y
+    // up and z forward along the view direction.
+    Vec3 to_camera_space(const Vec3& point) const {
+        const Vec3 offset = point - origin_;
+
+        return Vec3(
+            dot(offset, u_),
+            dot(offset, v_),
+            -dot(offset, w_)
+        );
+    }
+
+    // Half width and half height of the image plane at unit distance
+    // from the eye.
+    Vec3 image_plane_half_extent() const {
+        const double focus =
+            std::abs(dot(lower_left_corner_ - origin_, w_));
+
+        // The viewport vectors span 2 * focus * half extent on the
+        // focal plane.
+        return Vec3(
+            horizontal_.length() / (2.0 * focus),
+            vertical_.length() / (2.0 * focus),
+            0.0
+        );
+    }
+
+    // Project a world-space point onto the image plane. The result
+    // is in normalized image coordinates, s left to right and t
+    // bottom to top, matching get_ray(). Returns false for points at
+    // or behind the camera.
+    bool project(
+        const Vec3& point,
+        double& s,
+        double& t
+    ) const {
+        const Vec3 local = to_camera_space(point);
+
+        if (local.z <= 1e-9) {
+            return false;
+        }
+
+        const Vec3 half = image_plane_half_extent();
+
+        s = 0.5 * (local.x / (local.z * half.x) + 1.0);
+        t = 0.5 * (local.y / (local.z * half.y) + 1.0);
+
+        return true;
+    }
+
 private:
     static Vec3 random_in_unit_disk() {
         while (true) {

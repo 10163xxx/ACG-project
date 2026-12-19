@@ -2,11 +2,15 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Config = "Release",
 
-    [ValidateSet("Showcase", "Greenhouse", "Test")]
+    [ValidateSet("Showcase", "Greenhouse", "Gallery", "Test")]
     [string]$Scene = "Showcase",
 
     [ValidateSet("UV", "Volume", "InhomogeneousVolume", "Mipmap", "MipmapNoFilter", "OBJ", "Materials")]
     [string]$Test = "UV",
+
+    # Panel name of a feature gallery scene, with -Scene Gallery
+    # (path_tracer --help lists them).
+    [string]$Panel = "",
 
     [string]$ObjPath = "assets\tests\models\test_model.obj",
 
@@ -16,6 +20,11 @@ param(
     [string]$Resolution = "",
 
     [switch]$Build,
+
+    # Filter the HDR environment lookup bilinearly (path_tracer
+    # --env-bilinear); off keeps the single-texel lookup the existing
+    # renders were made with.
+    [switch]$EnvBilinear,
 
     [switch]$Preview,
 
@@ -56,6 +65,13 @@ switch ($Scene) {
     "Greenhouse" {
         $PpmName = "greenhouse_scene"
         $RenderArgs = @("--scene", "greenhouse")
+    }
+    "Gallery" {
+        if (-not $Panel) {
+            throw "-Scene Gallery needs -Panel <name>, e.g. -Panel materials."
+        }
+        $PpmName = "gallery_$($Panel.Replace('-', '_'))"
+        $RenderArgs = @("--scene", "gallery", "--test", $Panel)
     }
     "Test" {
         switch ($Test) {
@@ -103,12 +119,17 @@ if ($Resolution) {
     $RenderArgs += @("--width", $parts[0], "--height", $parts[1])
 }
 
+if ($EnvBilinear) {
+    $RenderArgs += "--env-bilinear"
+}
+
 $Ppm = Join-Path $ProjectRoot "results\renders\$PpmName.ppm"
 $Jpg = Join-Path $ProjectRoot "results\renders\$PpmName.jpg"
 
 Write-Host "Configuration: $Config"
 Write-Host "Scene: $Scene"
 if ($Scene -eq "Test") { Write-Host "Test: $Test" }
+if ($Scene -eq "Gallery") { Write-Host "Panel: $Panel" }
 
 Push-Location $ProjectRoot
 try {

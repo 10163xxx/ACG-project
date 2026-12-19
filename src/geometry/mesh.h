@@ -511,6 +511,12 @@ public:
         return bvh_->bounding_box();
     }
 
+    // The SAH BVH over this mesh's triangles, for inspection and
+    // debug visualization.
+    const BVHNode& acceleration() const {
+        return static_cast<const BVHNode&>(*bvh_);
+    }
+
     const Triangle& triangle(std::size_t index) const {
         return *triangles_[index];
     }

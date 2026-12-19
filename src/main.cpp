@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -20,6 +21,7 @@
 #include "integrator/path_tracer.h"
 #include "materials/environment_map.h"
 #include "output/atrous_denoiser.h"
+#include "output/bvh_overlay.h"
 #include "output/image.h"
 #include "output/output_paths.h"
 #include "scene/render_config.h"
@@ -40,7 +42,9 @@ bool parse_request(int argc, char* argv[], SceneRequest& request) {
             request.preview = true;
         } else if (arg == "--draft") {
             request.draft = true;
-        } else if (arg == "--width" || arg == "--height") {
+        } else if (arg == "--env-bilinear") {
+            request.environment_bilinear = true;
+        } else if (arg == "--width" || arg == "--height" || arg == "--samples") {
             if (++i >= argc) {
                 std::cerr << "Missing value after " << arg << ".\n";
                 return false;
@@ -55,10 +59,43 @@ bool parse_request(int argc, char* argv[], SceneRequest& request) {
 
             if (arg == "--width") {
                 request.width = value;
-            } else {
+            } else if (arg == "--height") {
                 request.height = value;
+            } else {
+                request.samples = value;
             }
-        } else if (arg == "--scene" || arg == "--test" || arg == "--obj") {
+        } else if (arg == "--rr-depth") {
+            if (++i >= argc) {
+                std::cerr << "Missing value after " << arg << ".\n";
+                return false;
+            }
+
+            request.rr_depth = std::atoi(argv[i]);
+
+            if (request.rr_depth <= 0) {
+                std::cerr << "Invalid Russian roulette depth: "
+                    << argv[i] << "\n";
+                return false;
+            }
+        } else if (arg == "--accel") {
+            if (++i >= argc) {
+                std::cerr << "Missing value after " << arg << ".\n";
+                return false;
+            }
+
+            const std::string backend = argv[i];
+
+            if (backend == "sah") {
+                request.accel = AccelKind::Sah;
+            } else if (backend == "embree") {
+                request.accel = AccelKind::Embree;
+            } else {
+                std::cerr << "Unknown acceleration backend: " << backend
+                    << " (expected sah or embree).\n";
+                return false;
+            }
+        } else if (arg == "--scene" || arg == "--test" || arg == "--obj"
+                || arg == "--output") {
             if (++i >= argc) {
                 std::cerr << "Missing value after " << arg << ".\n";
                 return false;
@@ -66,14 +103,22 @@ bool parse_request(int argc, char* argv[], SceneRequest& request) {
 
             if (arg == "--scene") scene_name = argv[i];
             else if (arg == "--test") test_name = argv[i];
+            else if (arg == "--output") request.output = argv[i];
             else request.obj_path = argv[i];
         } else if (arg == "--help" || arg == "-h") {
             std::cout
                 << "Usage:\n"
                 << "  Add --preview for a low-resolution preview render.\n"
+                << "  --width, --height and --samples override the scene defaults.\n"
+                << "  --rr-depth sets the bounce Russian roulette starts at.\n"
+                << "  --env-bilinear blends the four environment texels around a direction instead of taking the nearest one.\n"
+                << "  --accel sah traces through the project's own BVH, --accel embree through embree.\n"
+                << "  --output <file.ppm> writes the image there instead of the scene's default file.\n"
                 << "  path_tracer --scene showcase\n"
                 << "  path_tracer --scene greenhouse\n"
-                << "  path_tracer --scene test --test <uv|volume|inhomogeneous-volume|mipmap|mipmap-no-filter|obj|materials> [--obj path]\n";
+                << "  path_tracer --scene gallery --test <panel> [--accel sah|embree]\n"
+                << "  path_tracer --scene test --test <uv|volume|inhomogeneous-volume|mipmap|mipmap-no-filter|obj|materials> [--obj path]\n"
+                << "Gallery panels: " << gallery_panel_names() << '\n';
             return false;
         } else {
             std::cerr << "Unknown argument: " << arg << '\n';
@@ -91,8 +136,22 @@ bool parse_request(int argc, char* argv[], SceneRequest& request) {
         return test_name.empty() && request.obj_path.empty();
     }
 
+    if (scene_name == "gallery") {
+        GalleryKind gallery;
+
+        if (test_name.empty()
+                || !parse_gallery_kind(test_name, gallery)) {
+            std::cerr << "Unknown gallery panel: " << test_name << '\n';
+            return false;
+        }
+
+        request.scene = SceneKind::Gallery;
+        request.gallery = gallery;
+        return request.obj_path.empty();
+    }
+
     if (scene_name != "test" || test_name.empty()) {
-        std::cerr << "Select --scene showcase, greenhouse, or test.\n";
+        std::cerr << "Select --scene showcase, greenhouse, gallery, or test.\n";
         return false;
     }
 
@@ -148,10 +207,29 @@ int main(int argc, char* argv[]) {
         const auto setup_done = std::chrono::steady_clock::now();
 
         Image image(setup.width, setup.height);
+
+        // Embree is the default backend; --accel sah traces the same
+        // frame through the project's own binned SAH BVH.
+        const Hittable* world = nullptr;
+        const char* acceleration_name = "SAH BVH";
+
 #ifdef ACG_WITH_EMBREE
-        EmbreeScene world(setup.geometry.objects());
+        std::unique_ptr<EmbreeScene> embree_world;
+        std::unique_ptr<BVHNode> sah_world;
+
+        if (request.accel == AccelKind::Sah) {
+            sah_world = std::make_unique<BVHNode>(
+                setup.geometry.objects());
+            world = sah_world.get();
+        } else {
+            embree_world = std::make_unique<EmbreeScene>(
+                setup.geometry.objects());
+            world = embree_world.get();
+            acceleration_name = "embree";
+        }
 #else
-        BVHNode world(setup.geometry.objects());
+        const BVHNode sah_world(setup.geometry.objects());
+        world = &sah_world;
 #endif
 
         const auto bvh_done = std::chrono::steady_clock::now();
@@ -162,7 +240,7 @@ int main(int argc, char* argv[]) {
                 std::chrono::milliseconds>(
                 setup_done - build_start
             ).count() << " ms"
-            << ", world acceleration: "
+            << ", world acceleration (" << acceleration_name << "): "
             << std::chrono::duration_cast<
                 std::chrono::milliseconds>(
                 bvh_done - setup_done
@@ -171,19 +249,19 @@ int main(int argc, char* argv[]) {
 
         PathTracer tracer(
             setup.max_depth,
-            5,
-            setup.firefly_clamp
+            setup.russian_roulette_start_depth,
+            setup.firefly_clamp,
+            setup.next_event_estimation
         );
 
         EnvironmentMap environment;
         const EnvironmentMap* active_environment = nullptr;
 
         if (setup.use_environment) {
-            environment.load(
-                "assets/environments/"
-                "rainforest_trail_2k.hdr"
-            );
+            environment.load(setup.environment_file);
             environment.set_intensity(setup.environment_intensity);
+            environment.set_bilinear_filtering(
+                setup.environment_bilinear);
             active_environment = &environment;
         }
 
@@ -311,7 +389,7 @@ int main(int argc, char* argv[]) {
 
                             color = color + tracer.trace(
                                 ray,
-                                world,
+                                *world,
                                 setup.geometry,
                                 point_lights,
                                 active_environment,
@@ -467,6 +545,12 @@ int main(int argc, char* argv[]) {
 
         std::cout << '\n';
 
+        // A denoiser comparison keeps the noisy input of the very
+        // same render.
+        if (!setup.output_raw.empty()) {
+            image.write_ppm(setup.output_raw);
+        }
+
         if (setup.denoise) {
             const auto denoise_start =
                 std::chrono::steady_clock::now();
@@ -486,6 +570,35 @@ int main(int argc, char* argv[]) {
                 << std::chrono::duration<double>(
                     denoise_end - denoise_start).count()
                 << " seconds"
+                << std::endl;
+        }
+
+        if (setup.bvh_overlay) {
+            // The overlay always draws the project's own SAH BVH,
+            // whichever backend traced the frame.
+            BVHNode scene_bvh(setup.geometry.objects());
+
+            const BVHNode& drawn = setup.bvh_focus_mesh
+                ? setup.bvh_focus_mesh->acceleration()
+                : scene_bvh;
+
+            const bvh_overlay::Statistics stats = bvh_overlay::draw(
+                image,
+                *setup.camera,
+                drawn,
+                setup.bvh_overlay_max_depth,
+                setup.bvh_overlay_dim,
+                setup.bvh_overlay_focus
+                    ? &*setup.bvh_overlay_focus
+                    : nullptr
+            );
+
+            std::cout
+                << "[bvh] nodes: " << stats.node_count
+                << ", leaves: " << stats.leaf_count
+                << ", primitives: " << stats.primitive_count
+                << ", max leaf size: " << stats.max_leaf_size
+                << ", max depth: " << stats.max_depth
                 << std::endl;
         }
 

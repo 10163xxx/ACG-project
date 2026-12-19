@@ -1,0 +1,40 @@
+{
+  "bvh": {
+    "bvh-scene": {
+      "nodes": 4535,
+      "leaves": 2268,
+      "primitives": 3755,
+      "max_leaf_size": 4,
+      "max_depth": 17
+    },
+    "bvh-mesh": {
+      "nodes": 29785,
+      "leaves": 14893,
+      "primitives": 27739,
+      "max_leaf_size": 4,
+      "max_depth": 21
+    }
+  },
+  "roulette": {
+    "on_seconds": 18.9649,
+    "off_seconds": 26.7712,
+    "rms_over_mean": 0.05590671317952191
+  },
+  "benchmark": {
+    "spheres": 4000,
+    "rays": 100000,
+    "repetitions": 5,
+    "layouts": {
+      "uniform": {
+        "linear": 10798.091,
+        "median": 1781.609,
+        "sah": 1656.459
+      },
+      "clustered": {
+        "linear": 10836.205,
+        "median": 1030.174,
+        "sah": 744.155
+      }
+    }
+  }
+}

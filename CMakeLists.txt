@@ -26,6 +26,7 @@ endif()
 
 add_executable(path_tracer
     src/main.cpp
+    src/scene/gallery_scenes.cpp
     src/scene/greenhouse_scene.cpp
     src/scene/obj_scene.cpp
     src/scene/scene_factory.cpp

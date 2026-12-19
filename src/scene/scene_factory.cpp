@@ -198,6 +198,25 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         s.samples = request.samples;
     }
 
+    if (request.rr_depth > 0) {
+        s.russian_roulette_start_depth = request.rr_depth;
+    }
+
+    if (request.environment_bilinear) {
+        s.environment_bilinear = true;
+    }
+
+    // --output names the file exactly; a raw companion follows its stem.
+    if (!request.output.empty()) {
+        if (!s.output_raw.empty()) {
+            const std::string stem =
+                request.output.substr(0, request.output.rfind(".ppm"));
+            s.output_raw = stem + "_raw.ppm";
+        }
+
+        s.output = request.output;
+    }
+
     const double aspect =
         static_cast<double>(s.width) / static_cast<double>(s.height);
     s.camera = std::make_shared<Camera>(
