@@ -64,6 +64,18 @@ RenderSetup make_render_setup(const SceneRequest& request) {
         // firefly clamp smooth the through-glass regions.
         s.denoise_color_sigma = 0.7;
         s.firefly_clamp = 5.0;
+    } else if (request.scene == SceneKind::Gallery) {
+        // Panels carry their own render settings and camera.
+        GallerySetup gallery = make_gallery_scene(request.gallery);
+
+        s = std::move(gallery.render);
+
+        from = gallery.from;
+        at = gallery.at;
+        up = gallery.up;
+        fov = gallery.fov;
+        aperture = gallery.aperture;
+        focus = gallery.focus;
     } else {
         switch (request.test) {
         case TestKind::Mipmap:
@@ -180,6 +192,10 @@ RenderSetup make_render_setup(const SceneRequest& request) {
 
     if (request.height > 0) {
         s.height = request.height;
+    }
+
+    if (request.samples > 0) {
+        s.samples = request.samples;
     }
 
     const double aspect =

@@ -101,9 +101,9 @@ static Vec3 greenhouse_plant_tint(double x, double z, double seed) {
     ) * 43758.5453;
 
     return Vec3(
-        0.50 + 0.12 * (value_a - std::floor(value_a)),
-        0.76 + 0.10 * (value_b - std::floor(value_b)),
-        0.44 + 0.12 * (value_c - std::floor(value_c))
+        0.44 + 0.12 * (value_a - std::floor(value_a)),
+        0.70 + 0.10 * (value_b - std::floor(value_b)),
+        0.38 + 0.12 * (value_c - std::floor(value_c))
     );
 }
 
@@ -5448,10 +5448,10 @@ HittableList make_greenhouse_scene() {
                 if (front_strip) {
                     // Foreground layer: large ferns and broad
                     // calathea paddles screen the bed edge.
-                    if (pick_c < 0.38) {
+                    if (pick_c < 0.25) {
                         add_ground_fern(
                             px, pz, 0.90 + 0.30 * pick_b, 0.02);
-                    } else if (pick_c < 0.68) {
+                    } else if (pick_c < 0.70) {
                         add_calathea(px, pz, 0.02);
                     } else {
                         add_shrub01("a", px, pz,
